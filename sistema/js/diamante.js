@@ -5,7 +5,7 @@
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) module.exports = fabrica();
   else raiz.Diamante = fabrica();
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   // Formas do cupom, na ordem em que aparecem. "chave" é o nome guardado no banco.
@@ -19,8 +19,10 @@
   ];
   var POR_CUPOM = {};
   FORMAS.forEach(function (f) { POR_CUPOM[f.cupom] = f.chave; });
-  // PIX DELIVERY antes de PIX, para o PIX não "engolir" o DELIVERY
-  var RE_FORMA = "(DINHEIRO|CARTEIRA|CARTAO CREDITO|CARTAO DEBITO|PIX DELIVERY|PIX)";
+  // Desde meados de nov/2026 o Diamante escreve "PIX EXTERNO" no lugar de "PIX DELIVERY" (é a mesma forma)
+  POR_CUPOM["PIX EXTERNO"] = "pix_delivery";
+  // PIX DELIVERY/EXTERNO antes de PIX, para o PIX não "engolir" o resto do nome
+  var RE_FORMA = "(DINHEIRO|CARTEIRA|CARTAO CREDITO|CARTAO DEBITO|PIX DELIVERY|PIX EXTERNO|PIX)";
   var RE_VALOR = "(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})";
 
   // "1.234,56" -> 123456 ; "-1.500,00" -> -150000
@@ -274,6 +276,46 @@
     return { caixa: cx, conferencia: livres[0] };
   }
 
+  /*
+   * Busca automática no Google Drive (função cupons-drive): o que fazer com um cupom lido.
+   * leitura = resultado de lerCupom. Grava sozinho só quando o cupom foi lido inteiro, as somas
+   * batem e há um fechamento livre do caixa e dia; senão deixa para o Italo conferir.
+   * Devolve { situacao, caixa, conferencia, mensagem }:
+   *   gravado (conferencia = id do fechamento), ja_tinha, sem_fechamento, conferir ou erro.
+   * forcar = true grava mesmo com aviso nas somas ("Gravar assim mesmo").
+   */
+  function destinoAutomatico(caixas, conferencias, leitura, forcar) {
+    var c = leitura && leitura.cupom;
+    var fatais = ((leitura && leitura.erros) || []).filter(function (e) {
+      return /Fechamento de turno|resumo das formas|terminal|data do movimento/.test(e);
+    });
+    if (!c || fatais.length) {
+      return { situacao: "erro", caixa: null, conferencia: null,
+        mensagem: (fatais[0] || (leitura && leitura.erros && leitura.erros[0]) || "Não consegui ler o cupom.") };
+    }
+    var m = fechamentoDoCupom(caixas, conferencias, c);
+    var cx = m.caixa ? m.caixa.id : null;
+    if (m.repetido) return { situacao: "ja_tinha", caixa: cx, conferencia: m.repetido.id, mensagem: m.erro };
+    if (!m.caixa) return { situacao: "erro", caixa: null, conferencia: null, mensagem: m.erro };
+    if (!m.conferencia) {
+      var temFechamento = (conferencias || []).some(function (r) {
+        return r.tipo === "fechamento" && r.caixa === cx && r.data === c.data;
+      });
+      if (!temFechamento) {
+        return { situacao: "sem_fechamento", caixa: cx, conferencia: null,
+          mensagem: "Ainda não há contagem de fechamento deste caixa neste dia. Quando a contagem for salva, o cupom entra na próxima busca." };
+      }
+      return { situacao: "conferir", caixa: cx, conferencia: null, mensagem: m.erro };
+    }
+    var problemas = leitura.erros.concat(conferirCupom(c).filter(function (a) { return a.nivel === "erro"; })
+      .map(function (a) { return a.texto; }));
+    if (problemas.length && !forcar) {
+      return { situacao: "conferir", caixa: cx, conferencia: null, mensagem: problemas.join(" ") };
+    }
+    return { situacao: "gravado", caixa: cx, conferencia: m.conferencia.id,
+      mensagem: problemas.length ? "Gravado assim mesmo: " + problemas.join(" ") : "" };
+  }
+
   return {
     FORMAS: FORMAS,
     centavos: centavos,
@@ -288,6 +330,7 @@
     textoDeItensPdf: textoDeItensPdf,
     problemaCaixaDoCupom: problemaCaixaDoCupom,
     cupomRepetido: cupomRepetido,
-    fechamentoDoCupom: fechamentoDoCupom
+    fechamentoDoCupom: fechamentoDoCupom,
+    destinoAutomatico: destinoAutomatico
   };
 });

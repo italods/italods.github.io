@@ -131,6 +131,129 @@
     });
   }
 
+  /* ---------- Pasta do Google Drive (função cupons-drive) ---------- */
+  var SITUACOES = {
+    gravado: { texto: "Gravado", classe: "tipo-elogio" },
+    ja_tinha: { texto: "Já estava gravado", classe: "tipo-falta" },
+    sem_fechamento: { texto: "Esperando a contagem", classe: "tipo-sugestao" },
+    conferir: { texto: "Confira", classe: "tipo-sugestao" },
+    erro: { texto: "Não li", classe: "tipo-reclamacao" },
+    ignorado: { texto: "Ignorado", classe: "tipo-falta" }
+  };
+  var driveLista = [];
+  var driveOcupado = false;
+
+  function caixasParaDrive() {
+    return (u.caixas || []).map(function (c) { return { id: c.id, curto: c.curto || c.id, terminal: String(c.terminal || "") }; })
+      .filter(function (c) { return c.terminal; });
+  }
+
+  function textoResumo(r) {
+    var partes = [];
+    if (r.gravado) partes.push(r.gravado + (r.gravado === 1 ? " gravado" : " gravados"));
+    if (r.conferir) partes.push(r.conferir + " para conferir");
+    if (r.sem_fechamento) partes.push(r.sem_fechamento + " esperando a contagem");
+    if (r.erro) partes.push(r.erro + (r.erro === 1 ? " não lido" : " não lidos"));
+    if (r.ja_tinha) partes.push(r.ja_tinha + " já estavam gravados");
+    return partes.length ? partes.join(", ") : "nenhum cupom novo";
+  }
+
+  function desenharUltima(valor) {
+    var el = $("drive-ultima");
+    var r = null;
+    try { r = valor ? JSON.parse(valor) : null; } catch (e) { r = null; }
+    if (!r || !r.quando) { el.textContent = "Nenhuma busca no Drive ainda."; return; }
+    var d = new Date(r.quando);
+    el.textContent = "Última busca: " + d.toLocaleDateString("pt-BR") + " às " +
+      d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + (r.origem === "noite" ? " (automática)" : "") +
+      " · " + textoResumo(r) + ".";
+  }
+
+  function desenharDrive() {
+    var el = $("drive-lista");
+    if (!driveLista.length) { el.innerHTML = ""; return; }
+    var precisa = driveLista.filter(function (x) { return x.situacao === "conferir" || x.situacao === "sem_fechamento" || x.situacao === "erro"; });
+    var resto = driveLista.filter(function (x) { return precisa.indexOf(x) < 0; }).slice(0, 12);
+    function item(x) {
+      var s = SITUACOES[x.situacao] || { texto: x.situacao, classe: "" };
+      var cab = x.caixa ? u.nomeCaixa(x.caixa) : "Arquivo";
+      var acoes = "";
+      if (x.situacao === "conferir" && x.cupom) {
+        acoes += '<button type="button" class="botao" data-drive="gravar" data-arquivo="' + esc(x.arquivo_id) + '">Gravar assim mesmo</button>';
+      }
+      if (x.situacao === "conferir" || x.situacao === "sem_fechamento" || x.situacao === "erro") {
+        acoes += '<button type="button" class="botao" data-drive="ignorar" data-arquivo="' + esc(x.arquivo_id) + '">Ignorar</button>';
+      }
+      return "<li><p><strong>" + esc(cab + (x.data ? " · " + u.dataBR(x.data) : "")) + '</strong> <span class="etiqueta ' + s.classe + '">' +
+        esc(s.texto) + '</span><br><small class="suave">' + esc(x.arquivo_nome) + "</small></p>" +
+        (x.mensagem ? '<p class="mini">' + esc(x.mensagem) + "</p>" : "") +
+        (acoes ? '<div class="acoes">' + acoes + "</div>" : "") + "</li>";
+    }
+    el.innerHTML = (precisa.length ? '<h3 class="sub">Precisam de você</h3><ul class="lista-cupons">' + precisa.map(item).join("") + "</ul>" : "") +
+      (resto.length ? '<h3 class="sub">Últimos do Drive</h3><ul class="lista-cupons">' + resto.map(item).join("") + "</ul>" : "");
+  }
+
+  function carregarDrive() {
+    return Promise.all([u.db.listarCuponsDrive(), u.db.obterConfiguracao("drive_ultima_busca")]).then(function (r) {
+      driveLista = r[0] || [];
+      desenharUltima(r[1]);
+      desenharDrive();
+    }, function () {
+      // tabela ainda não criada (cupons-drive.sql) ou sem internet: a parte do Drive só fica vazia
+      $("drive-ultima").textContent = "";
+      driveLista = [];
+      desenharDrive();
+    });
+  }
+
+  function buscarDrive() {
+    if (driveOcupado) return;
+    driveOcupado = true;
+    u.limparErro();
+    var botao = $("drive-buscar");
+    var total = { gravado: 0, conferir: 0, sem_fechamento: 0, erro: 0, ja_tinha: 0 };
+    var voltas = 0;
+    u.ocupado(botao, true, "Buscando…");
+    function volta() {
+      voltas++;
+      return u.db.buscarDrive({ caixas: caixasParaDrive() }).then(function (r) {
+        Object.keys(total).forEach(function (k) { total[k] += r[k] || 0; });
+        if (r.restantes > 0 && voltas < 12) {
+          botao.textContent = "Lendo… faltam " + r.restantes;
+          return volta();
+        }
+      });
+    }
+    volta().then(function () {
+      u.toast("Drive: " + textoResumo(total) + ".");
+      if (total.gravado && u.aoGravar) u.aoGravar();
+    }, function (e) {
+      u.mostrarErro(e);
+    }).then(function () {
+      driveOcupado = false;
+      u.ocupado(botao, false);
+      botao.textContent = "Buscar no Drive agora";
+      return carregarDrive();
+    });
+  }
+
+  function decidirDrive(botao) {
+    var acao = botao.dataset.drive;
+    if (acao === "gravar" && !window.confirm("Gravar este cupom no fechamento mesmo com o aviso?")) return;
+    u.limparErro();
+    u.ocupado(botao, true, acao === "gravar" ? "Gravando…" : "…");
+    u.db.buscarDrive({ acao: acao, arquivo_id: botao.dataset.arquivo, caixas: caixasParaDrive() }).then(function (r) {
+      if (acao === "gravar") {
+        u.toast(r.situacao === "gravado" ? "Cupom gravado." : "Não gravei: " + (r.mensagem || "confira o fechamento."));
+        if (r.situacao === "gravado" && u.aoGravar) u.aoGravar();
+      } else u.toast("Cupom ignorado.");
+    }, function (e) { u.mostrarErro(e); }).then(carregarDrive);
+  }
+
+  function mostrar() {
+    if (u) carregarDrive();
+  }
+
   function iniciar(utilidades) {
     u = utilidades;
     $("cupons-arquivo").addEventListener("change", function (ev) { lerArquivos(ev.target.files); });
@@ -145,7 +268,12 @@
       if (ev.target.id === "cupons-gravar") gravar();
       if (ev.target.id === "cupons-cancelar") { itens = []; desenhar(); }
     });
+    $("drive-buscar").addEventListener("click", buscarDrive);
+    $("drive-lista").addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-drive]");
+      if (b) decidirDrive(b);
+    });
   }
 
-  window.CuponsDiamante = { iniciar: iniciar };
+  window.CuponsDiamante = { iniciar: iniciar, mostrar: mostrar };
 })();

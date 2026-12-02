@@ -216,3 +216,48 @@ test("cupom repetido no mesmo caixa, dia e turno", () => {
   assert.equal(D.cupomRepetido(salvos, c, "caixa2", "2027-01-15", null), null);
   assert.equal(D.cupomRepetido(salvos, null, "caixa1", "2027-01-15", null), null);
 });
+
+test("PIX EXTERNO (nome novo do Diamante, nov/2026) é o PIX Delivery", () => {
+  const { cupom, erros } = D.lerCupom(CUPOM.replace(/PIX DELIVERY/g, "PIX EXTERNO"));
+  assert.deepEqual(erros, []);
+  assert.deepEqual(cupom.formas.pix_delivery, { vendas: 2000, receb: 30000 });
+  assert.deepEqual(cupom.formas.pix, { vendas: 5000, receb: 1000 });
+  assert.equal(cupom.recebimentos.filter((x) => x.forma === "pix_delivery")[0].valor, 30000);
+  assert.deepEqual(D.conferirCupom(cupom), []);
+});
+
+test("busca no Drive: decide sozinho o que fazer com o cupom", () => {
+  const caixas = [{ id: "cx7", curto: "Caixa 7", terminal: "7" }];
+  const leitura = D.lerCupom(CUPOM);
+  const fech = { id: "f1", tipo: "fechamento", caixa: "cx7", data: "2027-01-15", hora: "19:35:00", pendente: true, cupom: null };
+  // sem contagem salva: espera
+  assert.equal(D.destinoAutomatico(caixas, [], leitura).situacao, "sem_fechamento");
+  // com fechamento "falta o cupom": grava nele
+  const ok = D.destinoAutomatico(caixas, [fech], leitura);
+  assert.equal(ok.situacao, "gravado");
+  assert.equal(ok.conferencia, "f1");
+  assert.equal(ok.caixa, "cx7");
+  // o mesmo cupom já gravado
+  const ja = D.destinoAutomatico(caixas, [Object.assign({}, fech, { cupom: { turno: "12-1" } })], leitura);
+  assert.equal(ja.situacao, "ja_tinha");
+  // fechamento já tem cupom de outro turno: o Italo confere
+  assert.equal(D.destinoAutomatico(caixas, [Object.assign({}, fech, { cupom: { turno: "99-1" } })], leitura).situacao, "conferir");
+  // somas que não batem: não grava sozinho, mas grava com "assim mesmo"
+  const torto = D.lerCupom(CUPOM.replace("VENDA BRUTA 1.620,50", "VENDA BRUTA 1.700,00"));
+  assert.equal(D.destinoAutomatico(caixas, [fech], torto).situacao, "conferir");
+  const forcado = D.destinoAutomatico(caixas, [fech], torto, true);
+  assert.equal(forcado.situacao, "gravado");
+  assert.match(forcado.mensagem, /assim mesmo/);
+  // terminal sem caixa, arquivo que não é cupom
+  assert.equal(D.destinoAutomatico([], [fech], leitura).situacao, "erro");
+  assert.equal(D.destinoAutomatico(caixas, [], D.lerCupom("Extrato")).situacao, "erro");
+});
+
+test("a função do Drive usa a mesma cópia do leitor do cupom", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const raiz = path.join(__dirname, "..");
+  assert.equal(fs.readFileSync(path.join(raiz, "supabase/functions/cupons-drive/diamante.js"), "utf8"),
+    fs.readFileSync(path.join(raiz, "sistema/js/diamante.js"), "utf8"),
+    "Copie sistema/js/diamante.js para supabase/functions/cupons-drive/ e publique a função de novo.");
+});

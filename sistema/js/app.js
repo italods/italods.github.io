@@ -262,7 +262,7 @@
     if (aba === "historico") buscarHistorico();
     if (aba === "movimentos") listarMovimentosDoDia();
     if (aba === "relatorio" && !relatorioGerado) gerarRelatorio();
-    if (aba === "importar") window.ImportarCielo.mostrar();
+    if (aba === "importar") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
   }
 
   /* ========================= Módulo 1: Conferência ========================= */

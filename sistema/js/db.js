@@ -277,6 +277,26 @@
       },
       importarRecebiveis: function (l) { return importarSemDuplicar("cielo_recebiveis", CAMPOS_RECEBIVEL, l, "gravar os recebíveis"); },
       listarRecebiveis: function (f) { return listarTudo("cielo_recebiveis", CAMPOS_RECEBIVEL, f, "carregar os recebíveis", "data_pagamento", "hora_venda"); },
+      // Cupons buscados no Google Drive (função cupons-drive)
+      listarCuponsDrive: function () {
+        return cliente.from("cupons_drive").select("arquivo_id, arquivo_nome, caixa, data, situacao, mensagem, lido_em, cupom")
+          .order("data", { ascending: false, nullsFirst: false }).order("lido_em", { ascending: false }).limit(40)
+          .then(resultado("carregar os cupons do Drive"), falhaRede("carregar os cupons do Drive"));
+      },
+      buscarDrive: function (corpo) {
+        return cliente.functions.invoke("cupons-drive", { body: corpo || {} }).then(function (r) {
+          if (r.error) {
+            var ctx = r.error.context;
+            if (ctx && typeof ctx.json === "function") {
+              return ctx.json().then(function (j) { throw new Error((j && j.erro) || "A busca no Drive falhou."); },
+                function () { throw new Error("A busca no Drive falhou. Confira a internet e tente de novo."); });
+            }
+            throw new Error("A busca no Drive falhou. Confira a internet e tente de novo.");
+          }
+          if (r.data && r.data.erro) throw new Error(r.data.erro);
+          return r.data;
+        });
+      },
       obterConfiguracao: function (chave) {
         return cliente.from("configuracoes").select("valor").eq("chave", chave).maybeSingle()
           .then(resultado("carregar a configuração"), falhaRede("carregar a configuração"))
@@ -552,6 +572,8 @@
         return Promise.resolve(null);
       },
       listarBanco: function (f) { return listarDemo("banco", f); },
+      listarCuponsDrive: function () { return Promise.resolve([]); },
+      buscarDrive: function () { return Promise.reject(new Error("A busca no Google Drive não funciona na demonstração.")); },
       obterConfiguracao: function (chave) { return Promise.resolve((ler("config")[0] || {})[chave] || ""); },
       salvarConfiguracao: function (chave, valor) {
         var c = ler("config")[0] || {}; c[chave] = valor; gravar("config", [c]); return Promise.resolve(null);
