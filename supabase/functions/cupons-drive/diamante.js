@@ -34,7 +34,7 @@
   }
 
   function semAcento(t) {
-    return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
 
   var PARTICULAS = { DA: 1, DE: 1, DI: 1, DO: 1, DU: 1, DAS: 1, DOS: 1, E: 1 };
