@@ -2,9 +2,9 @@
 -- Sistema Veneza — Cupons do Diamante buscados no Google Drive
 -- Rodar DEPOIS do schema.sql. Pode rodar de novo sem apagar dados.
 --
--- A função "cupons-drive" (supabase/functions/cupons-drive) entra no Drive com uma conta de serviço
--- do Google que só enxerga a pasta da conferência, lê os PDFs novos e grava cada cupom no seu
--- fechamento. Ela roda sozinha à noite (pg_cron, abaixo) e pelo botão "Buscar no Drive agora".
+-- Um Google Apps Script na conta da loja (supabase/apps-script/cupons-drive.gs) manda os PDFs novos
+-- da pasta da conferência para a função "cupons-drive" (supabase/functions/cupons-drive), que lê e
+-- grava cada cupom no seu fechamento: à noite sozinho e logo depois do botão "Buscar no Drive agora".
 -- Aqui fica só o resultado de cada arquivo (o PDF não é guardado).
 -- =====================================================================
 
@@ -54,7 +54,7 @@ drop policy if exists "autorizados leem" on public.cupons_drive;
 create policy "autorizados leem" on public.cupons_drive
   for select to authenticated using (public.autorizado());
 
--- Senha interna que o agendamento manda para a função (gerada aqui, nunca vai para o código)
+-- Senha que o script do Google manda para a função (gerada aqui, nunca vai para o código)
 create table if not exists public.segredos_internos (
   nome  text primary key,
   valor text not null
@@ -64,28 +64,3 @@ revoke all on public.segredos_internos from anon, authenticated;
 insert into public.segredos_internos (nome, valor)
 values ('cupons_drive_cron', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
 on conflict (nome) do nothing;
-
--- ---------------------------------------------------------------------
--- Agendamento: a cada 20 minutos das 19h às 23h40 (horário do Piauí = UTC−3)
--- Cada chamada lê no máximo alguns PDFs; as seguintes continuam de onde parou.
--- ---------------------------------------------------------------------
-do $agenda$
-begin
-  if not exists (select 1 from pg_available_extensions where name = 'pg_cron')
-     or not exists (select 1 from pg_available_extensions where name = 'pg_net') then
-    raise notice 'pg_cron/pg_net não existem neste banco: agendamento não criado (normal no teste local).';
-    return;
-  end if;
-  create extension if not exists pg_cron;
-  create extension if not exists pg_net with schema extensions;
-  perform cron.unschedule(jobid) from cron.job where jobname = 'cupons-drive';
-  perform cron.schedule('cupons-drive', '*/20 22,23,0,1,2 * * *', $job$
-    select net.http_post(
-      url := 'https://ywpdngjtqostisqoehzi.supabase.co/functions/v1/cupons-drive',
-      headers := jsonb_build_object('Content-Type', 'application/json',
-        'x-cron', (select valor from public.segredos_internos where nome = 'cupons_drive_cron')),
-      body := '{"origem": "noite"}'::jsonb,
-      timeout_milliseconds := 120000)
-  $job$);
-end
-$agenda$;

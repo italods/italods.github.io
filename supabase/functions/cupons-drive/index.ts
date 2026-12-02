@@ -1,10 +1,12 @@
-// Sistema Veneza — busca os cupons "Fechamento de turno" do Diamante no Google Drive.
+// Sistema Veneza — recebe os cupons "Fechamento de turno" do Diamante que estão no Google Drive.
 //
-// Quem chama: o agendamento da noite (pg_cron, cabeçalho x-cron) ou o botão "Buscar no Drive agora"
-// (usuário logado e autorizado). Entra no Drive com uma conta de serviço do Google que só enxerga a
-// pasta da conferência (segredo GOOGLE_SA_KEY, colado no painel do Supabase; nunca no código),
-// lê os PDFs novos com o mesmo leitor do sistema (diamante.js) e grava cada cupom no seu fechamento.
-// O PDF não é guardado: só o cupom lido (nomes abreviados pelo banco) e a situação de cada arquivo.
+// Quem manda os PDFs: um Google Apps Script na conta da loja (supabase/apps-script/cupons-drive.gs),
+// que roda a cada 5 minutos com a senha de segredos_internos no cabeçalho x-cron:
+//   acao "verificar": manda a lista de PDFs da pasta; a função responde se é hora de rodar (19h às 23h59
+//     ou pedido do botão nos últimos 15 min) e quais arquivos ainda não foram lidos (até 5 por vez);
+//   acao "pdf": manda um PDF (base64); a função lê com o mesmo leitor do sistema (diamante.js) e grava
+//     o cupom no seu fechamento. O PDF não é guardado.
+// O botão "Buscar no Drive agora" (usuário autorizado) só deixa o pedido e tenta de novo os que esperavam.
 //
 // Publicar: copiar sistema/js/diamante.js para esta pasta (o teste confere) e fazer o deploy com
 // verify_jwt = false (a função confere sozinha quem chamou).
@@ -17,9 +19,10 @@ const Dm = (globalThis as any).Diamante;
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const POR_CHAMADA = 5;          // PDFs lidos por chamada (limite de processamento da função)
+const POR_VEZ = 5;              // PDFs pedidos a cada rodada do script (a cada 5 minutos)
 const DIAS = 40;                // olha só arquivos dos últimos 40 dias
 const MAX_PDF = 5 * 1024 * 1024;
+const PEDIDO_MIN = 15;          // o pedido do botão vale por 15 minutos
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -32,67 +35,8 @@ function resposta(corpo: unknown, status = 200) {
 }
 
 type Caixa = { id: string; curto?: string; nome?: string; terminal: string };
-type Arquivo = { id: string; name: string; modifiedTime: string; size?: string };
-
-// ---------- Google: token da conta de serviço (JWT assinado com RS256) ----------
-function b64url(dados: Uint8Array | string) {
-  const bytes = typeof dados === "string" ? new TextEncoder().encode(dados) : dados;
-  let s = "";
-  bytes.forEach((b) => (s += String.fromCharCode(b)));
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function tokenGoogle(): Promise<string> {
-  const bruto = Deno.env.get("GOOGLE_SA_KEY");
-  if (!bruto) throw new ErroAviso("A busca no Drive ainda não foi configurada (falta a chave da conta de serviço do Google no Supabase).");
-  let chave: { client_email: string; private_key: string };
-  try { chave = JSON.parse(bruto); } catch { throw new ErroAviso("A chave do Google guardada no Supabase não é um JSON válido."); }
-  const pem = chave.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
-  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
-  const k = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const agora = Math.floor(Date.now() / 1000);
-  const corpo = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64url(JSON.stringify({
-    iss: chave.client_email, scope: "https://www.googleapis.com/auth/drive.readonly",
-    aud: "https://oauth2.googleapis.com/token", iat: agora, exp: agora + 3600,
-  }));
-  const assinatura = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", k, new TextEncoder().encode(corpo)));
-  const r = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: corpo + "." + b64url(assinatura) }),
-  });
-  if (!r.ok) throw new ErroAviso("O Google recusou a chave da conta de serviço (" + r.status + "). Confira a chave no Supabase.");
-  return (await r.json()).access_token;
-}
-
-// Todos os PDFs que a conta de serviço enxerga (só a pasta compartilhada com ela)
-async function listarPdfs(token: string): Promise<Arquivo[]> {
-  const desde = new Date(Date.now() - DIAS * 86400000).toISOString();
-  const lista: Arquivo[] = [];
-  let pagina = "";
-  do {
-    const u = new URL("https://www.googleapis.com/drive/v3/files");
-    u.searchParams.set("q", `mimeType = 'application/pdf' and trashed = false and modifiedTime > '${desde}'`);
-    u.searchParams.set("fields", "nextPageToken, files(id, name, modifiedTime, size)");
-    u.searchParams.set("pageSize", "200");
-    u.searchParams.set("includeItemsFromAllDrives", "true");
-    u.searchParams.set("supportsAllDrives", "true");
-    if (pagina) u.searchParams.set("pageToken", pagina);
-    const r = await fetch(u, { headers: { Authorization: "Bearer " + token } });
-    if (!r.ok) throw new ErroAviso("Não consegui listar os arquivos do Drive (" + r.status + ").");
-    const j = await r.json();
-    lista.push(...(j.files || []));
-    pagina = j.nextPageToken || "";
-  } while (pagina && lista.length < 2000);
-  return lista;
-}
-
-async function baixar(token: string, id: string): Promise<Uint8Array> {
-  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,
-    { headers: { Authorization: "Bearer " + token } });
-  if (!r.ok) throw new Error("Não consegui baixar o arquivo do Drive (" + r.status + ").");
-  return new Uint8Array(await r.arrayBuffer());
-}
+type Arquivo = { id: string; nome: string; modificado: string; tamanho?: number };
+const ID_OK = /^[A-Za-z0-9_-]{10,100}$/;
 
 // Mesmo caminho do navegador: itens do pdf.js -> Diamante.textoDeItensPdf -> lerCupom
 async function lerPdf(dados: Uint8Array) {
@@ -123,7 +67,7 @@ async function quemChamou(req: Request, sb: any): Promise<string | null> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function lerCaixas(sb: any, doCliente: unknown): Promise<Caixa[]> {
+async function lerCaixas(sb: any, doCliente: unknown, doScript: unknown = null): Promise<Caixa[]> {
   const validos = (x: unknown): x is Caixa[] => Array.isArray(x) && x.length > 0 && x.length <= 20 &&
     x.every((c) => c && typeof c.id === "string" && /^[a-z0-9_-]{1,40}$/i.test(c.id) && /^\d{1,6}$/.test(String(c.terminal || "")));
   if (validos(doCliente)) {
@@ -134,6 +78,7 @@ async function lerCaixas(sb: any, doCliente: unknown): Promise<Caixa[]> {
   }
   const { data } = await sb.from("configuracoes").select("valor").eq("chave", "drive_caixas").maybeSingle();
   try { const c = JSON.parse((data && data.valor) || ""); if (validos(c)) return c; } catch { /* sem caixas salvos */ }
+  if (validos(doScript)) return doScript;
   throw new ErroAviso("Os caixas ainda não foram enviados para a busca automática: toque uma vez em \"Buscar no Drive agora\".");
 }
 
@@ -175,58 +120,122 @@ async function aplicar(sb: any, caixas: Caixa[], confs: any[], arq: { id: string
 }
 
 // deno-lint-ignore no-explicit-any
-async function buscar(sb: any, caixas: Caixa[], origem: string) {
-  const token = await tokenGoogle();
-  const arquivos = await listarPdfs(token);
-  const ids = arquivos.map((a) => a.id);
+async function lerConfig(sb: any, chave: string): Promise<string> {
+  const { data } = await sb.from("configuracoes").select("valor").eq("chave", chave).maybeSingle();
+  return (data && data.valor) || "";
+}
+// deno-lint-ignore no-explicit-any
+async function gravarConfig(sb: any, chave: string, valor: string) {
+  await sb.from("configuracoes").upsert({ chave, valor: valor.slice(0, 500) }, { onConflict: "chave" });
+}
+
+// Horário do Piauí (UTC−3, sem horário de verão)
+function horaLocal() { return new Date(Date.now() - 3 * 3600000).getUTCHours(); }
+
+// Tenta de novo, sem baixar, os cupons que esperavam a contagem do fechamento (ou que você ainda não conferiu)
+// deno-lint-ignore no-explicit-any
+async function tentarDeNovo(sb: any, caixas: Caixa[]) {
   const { data: vistos, error } = await sb.from("cupons_drive")
     .select("arquivo_id, arquivo_nome, modificado, situacao, cupom, data, mensagem")
-    .gte("lido_em", new Date(Date.now() - (DIAS + 30) * 86400000).toISOString());
-  if (error) throw new Error("Não consegui ler os cupons já buscados: " + error.message);
+    .in("situacao", ["sem_fechamento", "conferir"])
+    .gte("data", new Date(Date.now() - DIAS * 86400000).toISOString().slice(0, 10));
+  if (error) throw new Error("Não consegui ler os cupons que esperavam: " + error.message);
   // deno-lint-ignore no-explicit-any
-  const porId = new Map<string, any>((vistos || []).map((v: any) => [v.arquivo_id, v]));
-  const novos = arquivos.filter((a) => {
-    const v = porId.get(a.id);
-    return !v || new Date(v.modificado).getTime() !== new Date(a.modifiedTime).getTime();
-  }).sort((a, b) => a.modifiedTime.localeCompare(b.modifiedTime));
-  const agora = novos.slice(0, POR_CHAMADA);
-  // cupons que esperavam a contagem do fechamento (ou que você ainda não conferiu): tenta de novo sem baixar
+  const esperando = (vistos || []).filter((v: any) => v.cupom && v.data);
+  const resumo: Record<string, number> = {};
+  if (!esperando.length) return resumo;
   // deno-lint-ignore no-explicit-any
-  const esperando = (vistos || []).filter((v: any) => ["sem_fechamento", "conferir"].includes(v.situacao) && v.cupom
-    && ids.includes(v.arquivo_id)
-    && !agora.some((a) => a.id === v.arquivo_id));
-
-  const resumo: Record<string, number> = { gravado: 0, ja_tinha: 0, sem_fechamento: 0, conferir: 0, erro: 0 };
-  const lidos: { arq: Arquivo; leitura: unknown }[] = [];
-  for (const a of agora) {
-    try {
-      if (Number(a.size || 0) > MAX_PDF) throw new Error("Arquivo grande demais para um cupom.");
-      lidos.push({ arq: a, leitura: await lerPdf(await baixar(token, a.id)) });
-    } catch (e) {
-      lidos.push({ arq: a, leitura: { cupom: null, erros: [(e as Error).message || "Não consegui ler o PDF."] } });
-    }
-  }
-  const datas = new Set<string>();
-  // deno-lint-ignore no-explicit-any
-  lidos.forEach((x: any) => x.leitura.cupom && x.leitura.cupom.data && datas.add(x.leitura.cupom.data));
-  // deno-lint-ignore no-explicit-any
-  esperando.forEach((v: any) => v.data && datas.add(v.data));
-  const confs = await fechamentos(sb, [...datas]);
-
-  for (const x of lidos) {
-    const s = await aplicar(sb, caixas, confs, { id: x.arq.id, nome: x.arq.name, modificado: x.arq.modifiedTime }, x.leitura);
-    resumo[s] = (resumo[s] || 0) + 1;
-  }
+  const confs = await fechamentos(sb, esperando.map((v: any) => v.data));
   for (const v of esperando) {
     const s = await aplicar(sb, caixas, confs, { id: v.arquivo_id, nome: v.arquivo_nome, modificado: v.modificado },
       { cupom: v.cupom, erros: [] }, false, v.situacao === "conferir" ? v.mensagem || "Confira este cupom." : "");
     if (s !== v.situacao) resumo[s] = (resumo[s] || 0) + 1;
   }
-  const restantes = novos.length - agora.length;
+  return resumo;
+}
+
+// Resumo da última busca (aparece na tela): soma o que cada PDF deu
+// deno-lint-ignore no-explicit-any
+async function anotar(sb: any, mudar: (r: any) => void) {
+  // deno-lint-ignore no-explicit-any
+  let r: any = {};
+  try { r = JSON.parse(await lerConfig(sb, "drive_ultima_busca")) || {}; } catch { r = {}; }
+  mudar(r);
+  r.quando = new Date().toISOString();
+  await gravarConfig(sb, "drive_ultima_busca", JSON.stringify(r));
+}
+
+// O script manda a lista da pasta; respondemos se é hora e quais PDFs ele deve mandar
+// deno-lint-ignore no-explicit-any
+async function verificar(sb: any, caixas: Caixa[], arquivosBrutos: unknown) {
+  const pedido = Date.parse(await lerConfig(sb, "drive_pedido")) || 0;
+  const porPedido = Date.now() - pedido < PEDIDO_MIN * 60000;
+  const hora = horaLocal();
+  if (!porPedido && !(hora >= 19 && hora <= 23)) return { ok: true, rodar: false };
+  const arquivos: Arquivo[] = (Array.isArray(arquivosBrutos) ? arquivosBrutos : []).slice(0, 1000)
+    // deno-lint-ignore no-explicit-any
+    .filter((a: any) => a && ID_OK.test(String(a.id)) && !isNaN(Date.parse(a.modificado)))
+    // deno-lint-ignore no-explicit-any
+    .map((a: any) => ({ id: String(a.id), nome: String(a.nome || "").slice(0, 200), modificado: String(a.modificado), tamanho: Number(a.tamanho) || 0 }));
+  const { data: vistos, error } = await sb.from("cupons_drive").select("arquivo_id, modificado")
+    .in("arquivo_id", arquivos.length ? arquivos.map((a) => a.id) : ["nenhum-arquivo"]);
+  if (error) throw new Error("Não consegui ler os cupons já buscados: " + error.message);
+  // deno-lint-ignore no-explicit-any
+  const porId = new Map<string, string>((vistos || []).map((v: any) => [v.arquivo_id, v.modificado]));
+  const novos = arquivos.filter((a) => {
+    const m = porId.get(a.id);
+    return !m || new Date(m).getTime() !== new Date(a.modificado).getTime();
+  }).sort((a, b) => a.modificado.localeCompare(b.modificado));
+  const grandes = novos.filter((a) => a.tamanho > MAX_PDF);
+  for (const a of grandes) {
+    await sb.from("cupons_drive").upsert({ arquivo_id: a.id, arquivo_nome: a.nome, modificado: a.modificado, situacao: "erro",
+      mensagem: "Arquivo grande demais para um cupom.", lido_em: new Date().toISOString() }, { onConflict: "arquivo_id" });
+  }
+  const pedir = novos.filter((a) => a.tamanho <= MAX_PDF).slice(0, POR_VEZ).map((a) => a.id);
+  const resumo = await tentarDeNovo(sb, caixas);
+  if (porPedido) await gravarConfig(sb, "drive_pedido", "");
+  // deno-lint-ignore no-explicit-any
+  await anotar(sb, (r: any) => {
+    const nova = porPedido || !r.rodada || Date.now() - Date.parse(r.rodada) > 30 * 60000;
+    if (nova) { Object.keys(r).forEach((k) => delete r[k]); r.rodada = new Date().toISOString(); }
+    r.origem = porPedido ? "pedido" : "noite";
+    r.arquivos = arquivos.length;
+    r.faltam = pedir.length;
+    r.restantes = Math.max(0, novos.length - grandes.length - pedir.length);
+    Object.keys(resumo).forEach((k) => (r[k] = (r[k] || 0) + resumo[k]));
+    if (grandes.length) r.erro = (r.erro || 0) + grandes.length;
+  });
+  return { ok: true, rodar: true, pedir };
+}
+
+// O script manda um PDF: lê e grava
+// deno-lint-ignore no-explicit-any
+async function receberPdf(sb: any, caixas: Caixa[], corpo: any) {
+  const nome = String(corpo.nome || "").slice(0, 200);
+  const modificado = isNaN(Date.parse(corpo.modificado)) ? null : String(corpo.modificado);
+  const b64 = String(corpo.pdf || "");
+  // deno-lint-ignore no-explicit-any
+  let leitura: any;
+  if (!b64 || b64.length > MAX_PDF * 1.4) leitura = { cupom: null, erros: ["Arquivo vazio ou grande demais para um cupom."] };
+  else {
+    try { leitura = await lerPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); }
+    catch (e) { leitura = { cupom: null, erros: ["Não consegui ler o PDF: " + ((e as Error).message || "arquivo estragado") + "."] }; }
+  }
+  const datas = leitura.cupom && leitura.cupom.data ? [leitura.cupom.data] : [];
+  const confs = await fechamentos(sb, datas);
+  const s = await aplicar(sb, caixas, confs, { id: corpo.arquivo_id, nome, modificado }, leitura);
+  // deno-lint-ignore no-explicit-any
+  await anotar(sb, (r: any) => { r[s] = (r[s] || 0) + 1; r.faltam = Math.max(0, (r.faltam || 1) - 1); r.lidos = (r.lidos || 0) + 1; });
+  return { ok: true, situacao: s };
+}
+
+// Botão "Buscar no Drive agora": deixa o pedido para o script e tenta de novo os que esperavam
+// deno-lint-ignore no-explicit-any
+async function pedir(sb: any, caixas: Caixa[]) {
   const quando = new Date().toISOString();
-  await sb.from("configuracoes").upsert({ chave: "drive_ultima_busca",
-    valor: JSON.stringify({ quando, origem, lidos: agora.length, restantes, ...resumo }).slice(0, 500) }, { onConflict: "chave" });
-  return { ok: true, quando, arquivos: arquivos.length, lidos: agora.length, restantes, ...resumo };
+  await gravarConfig(sb, "drive_pedido", quando);
+  const resumo = await tentarDeNovo(sb, caixas);
+  return { ok: true, pedido: quando, ...resumo };
 }
 
 // "Gravar assim mesmo" ou "Ignorar" um cupom que ficou para conferir
@@ -256,15 +265,18 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let corpo: any = {};
     try { corpo = await req.json(); } catch { corpo = {}; }
-    const caixas = await lerCaixas(sb, origem === "botao" ? corpo.caixas : null);
+    const caixas = await lerCaixas(sb, origem === "botao" ? corpo.caixas : null, origem === "noite" ? corpo.caixas : null);
     const acao = String(corpo.acao || "buscar");
+    if (origem === "noite") {
+      if (acao === "verificar") return resposta(await verificar(sb, caixas, corpo.arquivos));
+      if (acao === "pdf" && ID_OK.test(String(corpo.arquivo_id || ""))) return resposta(await receberPdf(sb, caixas, corpo));
+      return resposta({ erro: "Pedido inválido." }, 400);
+    }
     if (acao === "gravar" || acao === "ignorar") {
-      if (origem !== "botao" || !/^[A-Za-z0-9_-]{10,100}$/.test(String(corpo.arquivo_id || ""))) {
-        return resposta({ erro: "Pedido inválido." }, 400);
-      }
+      if (!ID_OK.test(String(corpo.arquivo_id || ""))) return resposta({ erro: "Pedido inválido." }, 400);
       return resposta(await decidir(sb, caixas, acao, corpo.arquivo_id));
     }
-    return resposta(await buscar(sb, caixas, origem));
+    return resposta(await pedir(sb, caixas));
   } catch (e) {
     if (e instanceof ErroAviso) return resposta({ erro: e.message }, 200);
     console.error(e);

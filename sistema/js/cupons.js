@@ -206,34 +206,53 @@
     });
   }
 
+  // O botão deixa um pedido; o script do Google (a cada 5 min) vê o pedido e manda os PDFs novos.
+  // Aqui esperamos a "última busca" mudar e mostramos o resultado.
   function buscarDrive() {
     if (driveOcupado) return;
     driveOcupado = true;
     u.limparErro();
     var botao = $("drive-buscar");
-    var total = { gravado: 0, conferir: 0, sem_fechamento: 0, erro: 0, ja_tinha: 0 };
-    var voltas = 0;
-    u.ocupado(botao, true, "Buscando…");
-    function volta() {
-      voltas++;
-      return u.db.buscarDrive({ caixas: caixasParaDrive() }).then(function (r) {
-        Object.keys(total).forEach(function (k) { total[k] += r[k] || 0; });
-        if (r.restantes > 0 && voltas < 12) {
-          botao.textContent = "Lendo… faltam " + r.restantes;
-          return volta();
-        }
-      });
-    }
-    volta().then(function () {
-      u.toast("Drive: " + textoResumo(total) + ".");
-      if (total.gravado && u.aoGravar) u.aoGravar();
-    }, function (e) {
-      u.mostrarErro(e);
-    }).then(function () {
+    u.ocupado(botao, true, "Pedindo…");
+    var inicio = 0, voltas = 0;
+    function terminar(texto) {
       driveOcupado = false;
       u.ocupado(botao, false);
       botao.textContent = "Buscar no Drive agora";
+      if (texto) u.toast(texto);
       return carregarDrive();
+    }
+    function esperar() {
+      voltas++;
+      return new Promise(function (ok) { setTimeout(ok, 20000); }).then(function () {
+        return u.db.obterConfiguracao("drive_ultima_busca");
+      }).then(function (valor) {
+        var r = null;
+        try { r = JSON.parse(valor || "null"); } catch (e) { r = null; }
+        var chegou = r && r.rodada && Date.parse(r.rodada) >= inicio - 60000 && Date.parse(r.quando) >= inicio;
+        if (chegou) desenharUltima(valor);
+        if (chegou && !r.faltam && !r.restantes) {
+          if (r.gravado && u.aoGravar) u.aoGravar();
+          return terminar("Drive: " + textoResumo(r) + ".");
+        }
+        if (chegou && r.faltam === 0 && r.restantes && voltas < 30) {
+          botao.textContent = "Lendo… faltam " + r.restantes;
+          return esperar();
+        }
+        if (voltas >= 21) return terminar("O Drive ainda não respondeu. Os cupons entram assim que o script do Google rodar.");
+        botao.textContent = chegou ? "Lendo os cupons…" : "Esperando o Drive (até 5 min)…";
+        return esperar();
+      });
+    }
+    u.db.buscarDrive({ caixas: caixasParaDrive() }).then(function (r) {
+      inicio = Date.parse(r.pedido) || Date.now();
+      if (r.gravado && u.aoGravar) u.aoGravar();
+      carregarDrive();
+      botao.textContent = "Esperando o Drive (até 5 min)…";
+      return esperar();
+    }).catch(function (e) {
+      u.mostrarErro(e);
+      return terminar();
     });
   }
 

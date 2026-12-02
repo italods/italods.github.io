@@ -77,11 +77,13 @@ supabase/schema.sql ← caixa: tabelas, gatilhos e RLS (colar no SQL Editor; pod
 supabase/rh.sql   ← RH: rh_funcionarios, rh_turmas, rh_horarios, rh_ocorrencias, rh_feriados, rh_holerites,
                       rh_banco_horas, rh_ferias, rh_historico, rh_exames, rh_treinamentos, rh_entregas
                       (rodar depois do schema.sql; pode rodar de novo)
-supabase/cupons-drive.sql ← cupons buscados no Google Drive: tabela cupons_drive, senha interna do agendamento
-                      (segredos_internos) e pg_cron (a cada 20 min, 19h–23h40). Rodar depois do schema.sql
-supabase/functions/cupons-drive/ ← função do Supabase (Deno): Drive → PDF (unpdf) → diamante.js → fechamento.
-                      diamante.js aqui é CÓPIA de sistema/js/diamante.js (o teste confere): mudou um, copie e
-                      publique a função de novo (verify_jwt = false; a função confere quem chamou)
+supabase/cupons-drive.sql ← cupons vindos do Google Drive: tabela cupons_drive e a senha do script
+                      (segredos_internos). Rodar depois do schema.sql
+supabase/functions/cupons-drive/ ← função do Supabase (Deno): recebe os PDFs do script, lê (unpdf + diamante.js)
+                      e grava no fechamento. diamante.js aqui é CÓPIA de sistema/js/diamante.js (o teste
+                      confere): mudou um, copie e publique a função de novo (verify_jwt = false)
+supabase/apps-script/cupons-drive.gs ← Google Apps Script que roda na conta da loja (script.google.com) e manda
+                      os PDFs da pasta. No repositório a SENHA fica "COLE_AQUI_A_SENHA" (a verdadeira só no Google)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -130,13 +132,15 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   recebimentos ("MARIA A."). O terminal do cupom escolhe o caixa (`CAIXAS[].terminal` no config.js).
   Nunca colocar cupons, CSVs ou extratos reais no repositório: amostras ficam em `privado/`.
 - **Cupons pelo Google Drive** (dez/2026): o caixa salva o PDF do cupom na pasta "ConfereniaCaixa" do Drive da loja.
-  A função `cupons-drive` entra com uma **conta de serviço do Google** que só enxerga essa pasta (chave JSON no
-  segredo `GOOGLE_SA_KEY` do Supabase, nunca no código), lê os PDFs novos e decide com `Diamante.destinoAutomatico`:
-  grava sozinho só se o cupom foi lido inteiro, as somas batem e há fechamento livre do caixa/dia; senão
-  `sem_fechamento` (tenta de novo nas próximas buscas), `conferir` ("Gravar assim mesmo"/"Ignorar" na tela) ou `erro`.
-  Roda à noite pelo pg_cron (cabeçalho `x-cron` com a senha de `segredos_internos`) e pelo botão "Buscar no Drive
-  agora" (usuário autorizado; o botão também guarda os caixas/terminais em `configuracoes.drive_caixas` para a
-  noite). O PDF não é guardado. Desde meados de nov/2026 o Diamante escreve "PIX EXTERNO" = PIX Delivery.
+  Um **Google Apps Script** na conta da loja roda a cada 5 min: manda a lista de PDFs (`acao: verificar`); a
+  função responde se é hora (19h–23h59 no horário do Piauí, ou até 15 min depois do botão "Buscar no Drive
+  agora", que grava `configuracoes.drive_pedido`) e quais arquivos ainda não leu (5 por vez); o script manda cada
+  um em base64 (`acao: pdf`, cabeçalho `x-cron` = senha de `segredos_internos`). A função decide com
+  `Diamante.destinoAutomatico`: grava sozinho só se o cupom foi lido inteiro, as somas batem e há fechamento livre
+  do caixa/dia; senão `sem_fechamento` (tenta de novo nas próximas rodadas), `conferir` ("Gravar assim mesmo"/
+  "Ignorar" na tela) ou `erro`. Resumo em `configuracoes.drive_ultima_busca`. O PDF não é guardado. Sem conta de
+  serviço nem Google Cloud (decisão do Italo). Desde meados de nov/2026 o Diamante escreve "PIX EXTERNO" =
+  PIX Delivery.
 - **Cielo**: aba Importar lê o CSV no aparelho e grava em `cielo_vendas` só data, hora, forma,
   bandeira, valor, status, máquina, NSU, autorização, ID/TxID do PIX e o pagador abreviado (o banco
   abrevia de novo). Sem número de cartão, CPF/CNPJ nem instituições. `chave` única: reimportar não
