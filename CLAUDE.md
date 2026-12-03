@@ -75,6 +75,9 @@ escuta/             ← formulário PÚBLICO dos clientes (sem login): index.htm
                       da logo. Endereço: /q/<token> (QR) ou /escuta/ (sem plaquinha)
 assets/logo-veneza.png ← logo oficial (preta, fundo transparente, versão sem a onda). No topo verde do
                     formulário ela aparece branca (filtro no escuta.css); nas plaquinhas, preta
+icones/, favicon.ico ← ícone do site (versão verde-claro, letra preta): favicon, apple-touch-icon,
+                    icon-192/512 (+ maskable). Todas as páginas têm os <link rel="icon">; o sistema tem
+                    sistema/manifest.webmanifest ("Adicionar à tela inicial" abre o Sistema Veneza)
 supabase/schema.sql ← caixa: tabelas, gatilhos e RLS (colar no SQL Editor; pode rodar de novo)
 supabase/rh.sql   ← RH: rh_funcionarios, rh_turmas, rh_horarios, rh_ocorrencias, rh_feriados, rh_holerites,
                       rh_banco_horas, rh_ferias, rh_historico, rh_exames, rh_treinamentos, rh_entregas
