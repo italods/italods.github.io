@@ -514,6 +514,19 @@
         </div>
 
         <div class="bloco">
+          <h2>Cadastro de produtos (Diamante)</h2>
+          <p class="suave mini">No Diamante, abra o <strong>Relatório de Produtos</strong> e exporte em <strong>Excel (.xlsx)</strong>.
+            O arquivo é lido neste aparelho: vão para o banco só código, código de barras, referência, descrição, unidade,
+            preço de venda e estoque. Importar de novo atualiza preço e estoque, sem duplicar.</p>
+          <p class="suave mini" id="produtos-situacao"></p>
+          <div class="acoes">
+            <label class="botao primario" for="produtos-arquivo" id="produtos-importar" role="button" tabindex="0">Escolher relatório de produtos (.xlsx)</label>
+            <input type="file" id="produtos-arquivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          </div>
+          <div id="produtos-previa" hidden></div>
+        </div>
+
+        <div class="bloco">
           <h2>Vendas da Cielo</h2>
           <p class="suave mini">No app da Cielo, exporte o relatório de vendas <strong>detalhado em CSV</strong> do dia.
             O arquivo é lido neste aparelho: vão para o banco só data, hora, forma, bandeira, valor, máquina,
@@ -1173,6 +1186,7 @@
   <script src="js/investigar.js"></script>
   <script src="js/feriados.js"></script>
   <script src="js/recebiveis.js"></script>
+  <script src="js/produtos.js"></script>
   <script src="js/db.js"></script>
   <script src="js/escuta-db.js"></script>
   <script src="js/escuta-admin.js"></script>

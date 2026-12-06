@@ -275,6 +275,7 @@
   }
 
   function atualizar() {
+    situacaoProdutos();
     var hoje = u.hojeISO();
     var de = new Date(hoje + "T12:00:00"); de.setDate(de.getDate() - 13);
     var deISO = de.toISOString().slice(0, 10);
@@ -289,6 +290,70 @@
         $("maquinas-lista").innerHTML = '<p class="vazio">Não foi possível carregar (' + esc(e.message) + ").</p>";
         $("cielo-importado").innerHTML = "";
       });
+  }
+
+  // ---------------------------------------------------------------- cadastro de produtos (Diamante)
+  var produtosPrevia = null;
+  function dataHora(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
+  function numeroBR(n) { return Number(n).toLocaleString("pt-BR"); }
+  function situacaoProdutos() {
+    return u.db.resumoProdutos().then(function (r) {
+      $("produtos-situacao").textContent = r.total
+        ? "No banco: " + numeroBR(r.total) + " produtos" + (r.estoque_em ? ", estoque do relatório de " + dataHora(r.estoque_em) : "") + "."
+        : "Ainda não há produtos no banco.";
+    }, function () { $("produtos-situacao").textContent = ""; });
+  }
+  function lerArquivoProdutos(arquivo) {
+    if (!arquivo) return;
+    var caixa = $("produtos-previa");
+    caixa.hidden = false;
+    caixa.innerHTML = '<p class="vazio">Lendo o relatório…</p>';
+    arquivo.arrayBuffer().then(Produtos.lerXlsx).then(function (linhas) {
+      produtosPrevia = Produtos.lerRelatorio(linhas);
+      desenharProdutos();
+    }).catch(function (e) {
+      produtosPrevia = null;
+      caixa.innerHTML = '<div class="resultado erro"><p>Não consegui ler o arquivo: ' + esc(e.message || String(e)) + "</p></div>";
+    });
+  }
+  function desenharProdutos() {
+    var caixa = $("produtos-previa");
+    if (!produtosPrevia) { caixa.hidden = true; caixa.innerHTML = ""; return; }
+    var r = produtosPrevia, res = Produtos.resumo(r.produtos);
+    var html = '<div class="resultado ok"><p><strong>' + numeroBR(res.total) + " produtos</strong>" +
+      (r.data ? " no relatório de " + esc(dataHora(r.data)) : "") + ".</p>" +
+      '<p class="mini">' + numeroBR(res.comEstoque) + " com estoque, " + numeroBR(res.estoqueNegativo) + " com estoque negativo. Unidades: " +
+      esc(Object.keys(res.unidades).map(function (k) { return k + " " + numeroBR(res.unidades[k]); }).join(" · ")) + "</p>" +
+      (r.acentosCorrigidos ? '<p class="mini suave">Acentos corrigidos (o Diamante exporta "A€AI" no lugar de "AÇAI").</p>' : "") + "</div>";
+    if (r.avisos.length || r.ignoradas.length) {
+      var itens = r.avisos.map(esc);
+      if (r.ignoradas.length) itens.push(r.ignoradas.length + " linhas ignoradas: " +
+        esc(r.ignoradas.slice(0, 5).map(function (x) { return "linha " + x.linha + " (" + x.motivo + ")"; }).join(", ")));
+      html += '<div class="resultado aviso"><p class="mini">' + itens.join("<br>") + "</p></div>";
+    }
+    html += '<h3 class="mini">Primeiros produtos</h3><ul class="mini">' + r.produtos.slice(0, 5).map(function (p) {
+      return "<li>" + esc(p.codigo + " · " + p.descricao) + ' <small class="suave">' + esc((p.preco_centavos != null ? brl(p.preco_centavos) : "sem preço") +
+        " · estoque " + (p.estoque == null ? "?" : String(p.estoque).replace(".", ",")) + " " + (p.unidade || "")) + "</small></li>";
+    }).join("") + "</ul>";
+    html += '<div class="acoes"><button type="button" class="botao primario" id="produtos-gravar">Gravar ' + numeroBR(res.total) +
+      ' produtos</button><button type="button" class="botao" id="produtos-cancelar">Cancelar</button></div><p class="mini suave" id="produtos-progresso"></p>';
+    caixa.innerHTML = html;
+  }
+  function gravarProdutos() {
+    var botao = $("produtos-gravar");
+    u.ocupado(botao, true);
+    u.db.importarProdutos(produtosPrevia.produtos, function (feitos, total) {
+      $("produtos-progresso").textContent = "Gravando… " + numeroBR(feitos) + " de " + numeroBR(total);
+    }).then(function (r) {
+      u.toast(numeroBR(r.gravados) + " produtos gravados.");
+      produtosPrevia = null;
+      desenharProdutos();
+      return situacaoProdutos();
+    }, function (e) { u.ocupado(botao, false); u.mostrarErro(e); });
   }
 
   function iniciar(utilidades) {
@@ -320,6 +385,18 @@
       u.db.salvarMaquina(d).then(function () { u.toast("Máquina " + CI.finalMaquina(n) + " salva."); return atualizar(); }, u.mostrarErro);
     });
     $("troca-salvar").addEventListener("click", salvarTroca);
+    $("produtos-arquivo").addEventListener("change", function (ev) {
+      var a = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      lerArquivoProdutos(a);
+    });
+    $("produtos-importar").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); $("produtos-arquivo").click(); }
+    });
+    $("produtos-previa").addEventListener("click", function (ev) {
+      if (ev.target.id === "produtos-cancelar") { produtosPrevia = null; desenharProdutos(); }
+      if (ev.target.id === "produtos-gravar") gravarProdutos();
+    });
     $("bb-arquivo").addEventListener("change", function (ev) {
       var a = ev.target.files && ev.target.files[0];
       ev.target.value = "";

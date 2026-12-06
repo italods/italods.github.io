@@ -13,6 +13,7 @@
   var CAMPOS_MOVIMENTO = ["tipo", "caixa", "data", "hora", "valor_centavos", "motivo", "responsavel"];
   var CAMPOS_MAQUINA = ["numero", "apelido", "caixa", "ativa"];
   var CAMPOS_TROCA = ["data", "maquina", "caixa", "hora_de", "hora_ate", "observacao"];
+  var CAMPOS_PRODUTO = ["codigo", "ean", "referencia", "descricao", "unidade", "preco_centavos", "estoque", "estoque_em"];
   var CAMPOS_BANCO = ["chave", "data", "hora", "data_lancamento", "tipo", "categoria", "pagador_tipo", "pagador",
     "documento", "valor_centavos"];
   var CAMPOS_TAXA = ["modalidade", "bandeira", "parcelas", "taxa", "prazo_dias_uteis"];
@@ -259,6 +260,30 @@
       importarCielo: function (vendas) { return importarSemDuplicar("cielo_vendas", CAMPOS_CIELO, vendas, "gravar as vendas da Cielo"); },
       listarCielo: function (f) { return listarTudo("cielo_vendas", CAMPOS_CIELO, f, "carregar as vendas da Cielo"); },
       importarBanco: function (l) { return importarSemDuplicar("banco_lancamentos", CAMPOS_BANCO, l, "gravar o extrato do banco"); },
+      // Cadastro de produtos do Diamante: o mesmo código atualiza descrição, preço e estoque
+      importarProdutos: function (lista, progresso) {
+        var acao = "gravar os produtos", feitos = 0, lotes = [];
+        for (var i = 0; i < lista.length; i += 1000) lotes.push(lista.slice(i, i + 1000));
+        return lotes.reduce(function (p, lote) {
+          return p.then(function () {
+            return cliente.from("produtos").upsert(lote.map(function (v) { return filtrarCampos(v, CAMPOS_PRODUTO); }), { onConflict: "codigo" })
+              .then(resultado(acao), falhaRede(acao))
+              .then(function () { feitos += lote.length; if (progresso) progresso(feitos, lista.length); });
+          });
+        }, Promise.resolve()).then(function () { return { gravados: feitos }; });
+      },
+      resumoProdutos: function () {
+        var acao = "carregar o cadastro de produtos";
+        return Promise.all([
+          cliente.from("produtos").select("codigo", { count: "exact", head: true }),
+          cliente.from("produtos").select("estoque_em, importado_em").order("importado_em", { ascending: false }).limit(1)
+        ]).then(function (r) {
+          if (r[0].error) throw erroAmigavel(r[0].error, acao);
+          if (r[1].error) throw erroAmigavel(r[1].error, acao);
+          var u = (r[1].data || [])[0] || {};
+          return { total: r[0].count || 0, estoque_em: u.estoque_em || null, importado_em: u.importado_em || null };
+        }, falhaRede(acao));
+      },
       listarBanco: function (f) { return listarTudo("banco_lancamentos", CAMPOS_BANCO.concat(["caixa"]), f, "carregar o extrato do banco"); },
       // PIX de cliente: de qual caixa é ("fora" = não é venda; null = não sei)
       atribuirBanco: function (id, caixa) {
@@ -348,6 +373,7 @@
 
   function criarDemo() {
     var EMAIL = "demonstracao@veneza";
+    var produtosDemo = {};
     function ler(nome) {
       try { return JSON.parse(localStorage.getItem("veneza.demo." + nome)) || []; } catch (e) { return []; }
     }
@@ -566,6 +592,16 @@
       salvarTroca: function (t, i) { return salvar("trocas", CAMPOS_TROCA, t, i); },
       apagarTroca: function (i) { return apagar("trocas", i); },
       importarBanco: function (l) { return importarDemo("banco", CAMPOS_BANCO, l); },
+      // Na demonstração o cadastro fica só na memória (é grande demais para o localStorage)
+      importarProdutos: function (lista, progresso) {
+        lista.forEach(function (p) { produtosDemo[p.codigo] = Object.assign(filtrarCampos(p, CAMPOS_PRODUTO), { importado_em: new Date().toISOString() }); });
+        if (progresso) progresso(lista.length, lista.length);
+        return Promise.resolve({ gravados: lista.length });
+      },
+      resumoProdutos: function () {
+        var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; });
+        return Promise.resolve({ total: l.length, estoque_em: l.length ? l[0].estoque_em : null, importado_em: l.length ? l[0].importado_em : null });
+      },
       atribuirBanco: function (idLanc, caixa) {
         var lista = ler("banco");
         lista.forEach(function (l) { if (l.id === idLanc) l.caixa = caixa || null; });

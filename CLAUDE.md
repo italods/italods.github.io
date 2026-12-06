@@ -47,6 +47,8 @@ sistema/
   js/feriados.js    ← feriados nacionais (com Carnaval, dia sem banco) e dias úteis (prazo; depois RH)
   js/recebiveis.js  ← conciliação: CSV de Recebíveis da Cielo, taxa do contrato × cobrada (1 centavo
                       de tolerância), prazo em dias úteis, vendas sem pagamento, repasse no BB
+  js/produtos.js    ← cadastro de produtos (puras + testes): abre o .xlsx do "Relatório de Produtos" do Diamante
+                      no aparelho (zip + XML, sem biblioteca), corrige os acentos (CP850 lido como Windows-1252)
   js/cartoes.js     ← área "Cartões": abas Conciliação (#cartoes) e Taxas (#cartoes-taxas)
   js/rh.js          ← RH (puras + testes): escala rotativa (com almoço), dia do funcionário (férias, suspensão),
                       resumo do mês, escala da semana para o WhatsApp
@@ -89,6 +91,7 @@ supabase/functions/cupons-drive/ ← função do Supabase (Deno): recebe os PDFs
                       confere): mudou um, copie e publique a função de novo (verify_jwt = false)
 supabase/apps-script/cupons-drive.gs ← Google Apps Script que roda na conta da loja (script.google.com) e manda
                       os PDFs da pasta. No repositório a SENHA fica "COLE_AQUI_A_SENHA" (a verdadeira só no Google)
+supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -208,6 +211,11 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   Redirect URLs. Limite do plano gratuito: o e-mail padrão do Supabase só chega a membros da equipe
   do projeto e a poucos envios por hora; para outra pessoa, criar o usuário em Authentication >
   Users > Add user (senha provisória, "Auto Confirm") e ela troca em "Trocar senha".
+
+- **Cadastro de produtos** (dez/2026, 1ª etapa do ERP Veneza): Importar > "Cadastro de produtos (Diamante)" lê o
+  Relatório de Produtos em .xlsx e grava em `produtos` (código, EAN, referência, descrição sem o prefixo "código - ",
+  unidade, preço em centavos, estoque com a data/hora do relatório). Reimportar atualiza pelo código (upsert).
+  Sem custo nem seção nesse relatório. Próximas etapas: vendas do mês por produto, mapa da loja, gôndolas por foto.
 
 ### RH
 - Dados dos funcionários **só no banco** (nunca no código nem nos testes: nomes inventados). Ficha completa
