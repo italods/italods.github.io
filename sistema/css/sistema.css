@@ -32,7 +32,7 @@
   --raio-md: 10px;
   --toque: 48px;
   --lateral: 252px;
-  --bn-h: 64px;
+  --bn-h: 0px;
 }
 
 /* Escuro: automático (segue o aparelho) ou escolhido no botão "Tema" */
@@ -1049,3 +1049,60 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .tabela-banco-escala td small, .tabela-sabado th small { white-space: nowrap; }
 .esc-dia li > span:last-child, .esc-mes li > span:last-child { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .esc-dia li > span:first-child, .esc-mes li > span:first-child { flex: none; }
+
+/* ---------- Menu em grupos (dez/2026): lateral no computador, escondido (☰) no celular ---------- */
+.nav-grupo { margin: 14px 12px 2px; font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--suave); }
+.nav-grupo:first-child { margin-top: 0; }
+.menu-botao {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none;
+  border: 0; border-radius: var(--raio-md); background: transparent; color: var(--texto); cursor: pointer;
+}
+.menu-botao .icone { width: 24px; height: 24px; }
+.menu-botao .menu-ponto { position: absolute; top: 4px; right: 2px; margin: 0; min-width: 18px; line-height: 18px; padding: 0 5px; font-size: .7rem; }
+.mobile-top .brand { flex: 1; }
+.menu-fundo { position: fixed; inset: 0; z-index: 19; background: rgba(12, 20, 16, .45); }
+@media (max-width: 1023.98px) {
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 20; width: min(290px, 86vw); display: flex; flex-direction: column; gap: 18px;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--superficie); border-right: 1px solid var(--borda);
+    overflow-y: auto; transform: translateX(-102%); visibility: hidden; transition: transform .2s ease-out, visibility .2s;
+  }
+  .app.menu-aberto .sidebar { transform: none; visibility: visible; box-shadow: var(--sombra-pop); }
+  .side-nav.modulos a { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (min-width: 1024px) { .menu-botao, .menu-fundo { display: none; } }
+
+/* Atalhos do Início: quadrados pequenos */
+.atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 560px; margin: 0 0 16px; }
+.atalho {
+  aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 12px; box-sizing: border-box;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-md); color: var(--texto);
+  font-weight: 800; font-size: .95rem; line-height: 1.15; text-decoration: none;
+}
+.atalho .icone { width: 26px; height: 26px; color: var(--primaria); }
+.atalho:hover { border-color: var(--primaria); }
+.atalho.principal-atalho { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.atalho.principal-atalho .icone { color: var(--primaria-texto); }
+@media (max-width: 420px) { .atalhos { gap: 8px; } .atalho { padding: 9px; font-size: .8rem; } .atalho .icone { width: 22px; height: 22px; } }
+
+/* Enviar arquivo: primeiro o tipo */
+.envio-passo { margin: 0 0 8px; font-weight: 700; }
+.envio-tipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.envio-tipo {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; min-height: 76px; padding: 14px;
+  font: inherit; color: var(--texto); background: var(--superficie); border: 2px solid var(--borda); border-radius: var(--raio-md); cursor: pointer;
+}
+.envio-tipo strong { font-size: 1rem; }
+.envio-tipo span { font-size: .85rem; color: var(--suave); }
+.envio-tipo.ativo { border-color: var(--primaria); background: var(--primaria-fraca); }
+
+/* Produtos: busca */
+.produtos-lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.produtos-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--borda); }
+.produto-nome { font-weight: 700; overflow-wrap: anywhere; }
+.produto-preco { font-weight: 800; white-space: nowrap; }
+.produto-info { grid-column: 1 / -1; font-size: .85rem; }
+.cx-troco { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--raio-md); background: var(--aviso-fundo); color: var(--aviso-texto); }
+.cx-troco p { margin: 0; }
+.cx-troco .botao { width: 100%; }

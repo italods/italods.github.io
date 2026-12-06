@@ -356,6 +356,43 @@
     }, function (e) { u.ocupado(botao, false); u.mostrarErro(e); });
   }
 
+  // ---------------------------------------------------------------- Enviar arquivo: escolher o tipo primeiro
+  function escolherEnvio(tipo) {
+    Array.prototype.forEach.call(document.querySelectorAll(".envio-tipo"), function (b) {
+      var sim = b.dataset.tipo === tipo;
+      b.classList.toggle("ativo", sim);
+      b.setAttribute("aria-pressed", String(sim));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-envio]"), function (el) { el.hidden = el.dataset.envio !== tipo; });
+    $("envio-passo2").hidden = !tipo;
+    try { localStorage.setItem("veneza.envio", tipo || ""); } catch (e) { /* sem localStorage */ }
+  }
+
+  // ---------------------------------------------------------------- Produtos: busca
+  var buscaPedido = 0, buscaTimer = null;
+  function buscarProdutos() {
+    var termo = $("produtos-busca").value.trim(), meu = ++buscaPedido;
+    if (termo.length < 2) { $("produtos-resultado").innerHTML = ""; return; }
+    $("produtos-busca-info").textContent = "Buscando…";
+    u.db.buscarProdutos(termo).then(function (lista) {
+      if (meu !== buscaPedido) return;
+      $("produtos-busca-info").textContent = lista.length ? (lista.length >= 60 ? "Os 60 primeiros. Escreva mais para filtrar." : lista.length + (lista.length === 1 ? " produto" : " produtos")) : "Nenhum produto encontrado.";
+      $("produtos-resultado").innerHTML = '<ul class="produtos-lista">' + lista.map(function (p) {
+        var est = p.estoque == null ? "?" : String(Number(p.estoque)).replace(".", ",");
+        return '<li><div class="produto-nome">' + esc(p.descricao) + '</div><div class="produto-preco">' +
+          (p.preco_centavos != null ? brl(p.preco_centavos) : "sem preço") + '</div><div class="produto-info suave">Cód. ' + esc(p.codigo) +
+          (p.ean ? " · " + esc(p.ean) : "") + " · estoque " + esc(est) + " " + esc(p.unidade || "") + "</div></li>";
+      }).join("") + "</ul>";
+    }, function (e) { if (meu === buscaPedido) { $("produtos-busca-info").textContent = ""; u.mostrarErro(e); } });
+  }
+  function mostrarProdutos() {
+    situacaoProdutos().then(function () {
+      var t = $("produtos-situacao").textContent;
+      if (!$("produtos-busca").value) $("produtos-busca-info").textContent = t;
+    });
+    setTimeout(function () { $("produtos-busca").focus(); }, 50);
+  }
+
   function iniciar(utilidades) {
     u = utilidades;
     $("troca-caixa").innerHTML = opcoesCaixa(u.caixas[0] && u.caixas[0].id);
@@ -385,6 +422,16 @@
       u.db.salvarMaquina(d).then(function () { u.toast("Máquina " + CI.finalMaquina(n) + " salva."); return atualizar(); }, u.mostrarErro);
     });
     $("troca-salvar").addEventListener("click", salvarTroca);
+    Array.prototype.forEach.call(document.querySelectorAll(".envio-tipo"), function (b) {
+      b.addEventListener("click", function () { escolherEnvio(b.dataset.tipo); });
+    });
+    var ultimo = "";
+    try { ultimo = localStorage.getItem("veneza.envio") || ""; } catch (e) { /* sem localStorage */ }
+    if (ultimo) escolherEnvio(ultimo);
+    $("produtos-busca").addEventListener("input", function () {
+      clearTimeout(buscaTimer);
+      buscaTimer = setTimeout(buscarProdutos, 300);
+    });
     $("produtos-arquivo").addEventListener("change", function (ev) {
       var a = ev.target.files && ev.target.files[0];
       ev.target.value = "";
@@ -424,5 +471,5 @@
     });
   }
 
-  window.ImportarCielo = { iniciar: iniciar, mostrar: atualizar };
+  window.ImportarCielo = { iniciar: iniciar, mostrar: atualizar, mostrarProdutos: mostrarProdutos };
 })();

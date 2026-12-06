@@ -76,7 +76,7 @@
       "</tbody></table></div>";
     html += '<p class="suave mini">Dinheiro: + sobra, − falta. Cartões e PIX: Cielo − Diamante (+ a Cielo tem a mais). Toque num valor para investigar.</p>';
     if (!q.temCielo) html += '<p class="msg-aviso">As vendas da Cielo deste dia ainda não foram importadas. <a href="#importar">Importar o CSV da Cielo</a></p>';
-    if (q.semCaixa) html += '<p class="msg-aviso">' + q.semCaixa + " vendas da Cielo são de máquina sem caixa. <a href=\"#importar\">Ligar a máquina ao caixa</a></p>";
+    if (q.semCaixa) html += '<p class="msg-aviso">' + q.semCaixa + " vendas da Cielo são de máquina sem caixa. <a href=\"#configuracoes\">Ligar a máquina ao caixa</a></p>";
     if (q.naoAprovadas) html += '<p class="suave mini">' + q.naoAprovadas + (q.naoAprovadas === 1 ? " venda não aprovada" : " vendas não aprovadas") + " na Cielo (não contam).</p>";
     if (q.notas.length) html += '<ul class="explicacoes">' + q.notas.map(function (n) { return '<li class="exp-' + n.tipo + '">' + esc(n.texto) + "</li>"; }).join("") + "</ul>";
     // PIX Delivery: o BB não diz o caixa, então é do dia

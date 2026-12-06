@@ -197,6 +197,14 @@
     });
   }
 
-  window.Troco = { iniciar: iniciar, perguntar: perguntar, mostrarAbertura: mostrarAbertura, compararAbertura: compararAbertura,
+  // Separar depois (no dia seguinte, antes de abrir): mesma conta do fechamento, direto na tabela
+  function separarDe(fechamento) {
+    atual = { fechamento: fechamento };
+    $("troco-titulo").textContent = "Separar o troco · " + u.nomeCaixa(fechamento.caixa);
+    abrirJanela();
+    separar();
+  }
+
+  window.Troco = { iniciar: iniciar, perguntar: perguntar, separarDe: separarDe, mostrarAbertura: mostrarAbertura, compararAbertura: compararAbertura,
     valorDoCaixa: function (cx) { return carregarValores().then(function () { return valorDoCaixa(cx); }); } };
 })();

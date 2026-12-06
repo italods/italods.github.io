@@ -169,6 +169,14 @@
       b.textContent = n > 99 ? "99+" : String(n);
       b.hidden = !n;
     });
+    // Ponto no botão ☰ do celular: soma das pendências das áreas
+    var ponto = document.getElementById("menu-ponto");
+    if (ponto) {
+      var total = 0;
+      Array.prototype.forEach.call(document.querySelectorAll("#menu-areas .nav-badge"), function (b) { if (!b.hidden) total += parseInt(b.textContent, 10) || 0; });
+      ponto.textContent = total > 99 ? "99+" : String(total);
+      ponto.hidden = !total;
+    }
   }
 
   function textoDif(v) { return v === 0 ? "Caixa bateu" : (v > 0 ? "Sobra de " : "Falta de ") + brl(Math.abs(v)); }

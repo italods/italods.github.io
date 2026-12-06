@@ -58,8 +58,8 @@ sistema/
   js/rh-gestao.js   ← área "RH": Banco de horas (#rh-banco), Férias (#rh-ferias), Custos (#rh-custos), Saúde (#rh-saude)
   js/painel.js      ← Visão geral (puras + testes): indicadores, "O que precisa de atenção", diferença por dia
   js/visao.js       ← tela "Visão geral" (#visao, a primeira depois do login)
-  js/importar.js    ← aba "Importar" (Conferência de caixa): prévias do CSV da Cielo e do extrato do
-                      BB, CNPJ da loja, máquinas, trocas
+  js/importar.js    ← "Enviar arquivo" (escolha do tipo, prévias do CSV da Cielo, do extrato do BB e dos produtos),
+                      "Configurações" (CNPJ da loja, máquinas, trocas) e a busca de produtos
   js/conferir.js    ← aba "Conferir": caixas do dia lado a lado (dinheiro, débito, crédito, PIX, coluna
                       Dia) + PIX Delivery do dia × BB + "Investigar" (conta em Investigar.quadroDoDia)
   js/troco.js       ← troco de amanhã: pergunta depois do fechamento, separação gaveta × cofre e oferta
@@ -212,6 +212,15 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   do projeto e a poucos envios por hora; para outra pessoa, criar o usuário em Authentication >
   Users > Add user (senha provisória, "Auto Confirm") e ela troca em "Trocar senha".
 
+- **Menu e áreas** (dez/2026, escolhido pelo Italo num quadro de modelos): menu lateral em grupos — Dia a dia (Início,
+  Caixa, Enviar arquivo), Gestão (Cartões, Produtos, Veneza Escuta, Funcionários), Outros (Histórico, Configurações). No
+  celular o mesmo menu fica escondido e abre pelo ☰ (sem barra de baixo; o ☰ mostra a soma das pendências). Início com 4
+  atalhos em quadrados pequenos. Caixa = abas Contar e Conferir o dia; Histórico = Contagens, Sangrias, Relatório.
+  "Enviar arquivo" (#importar): primeiro escolhe o tipo (cupom, Cielo, extrato, produtos; lembra o último) e só aparece
+  aquele bloco. Máquinas, troca de máquina, Drive e "Já importado" ficam em Configurações (#configuracoes).
+  Produtos (#produtos): busca por nome (todas as palavras), código ou código de barras.
+- **Troco depois**: se o troco não foi separado no fechamento, o cartão do caixa no início (Caixa) mostra "Separar o troco
+  agora" até a próxima abertura (`Troco.separarDe`, mesma conta e mesma tela do fechamento).
 - **Cadastro de produtos** (dez/2026, 1ª etapa do ERP Veneza): Importar > "Cadastro de produtos (Diamante)" lê o
   Relatório de Produtos em .xlsx e grava em `produtos` (código, EAN, referência, descrição sem o prefixo "código - ",
   unidade, preço em centavos, estoque com a data/hora do relatório). Reimportar atualiza pelo código (upsert).

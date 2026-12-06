@@ -211,14 +211,35 @@
     $("app").hidden = qual !== "app";
   }
 
-  var ABAS_CAIXA = ["caixa", "conferir", "historico", "movimentos", "relatorio", "importar"];
+  var ABAS_CAIXA = ["caixa", "conferir"];
+  var ABAS_HISTORICO = ["historico", "movimentos", "relatorio"];
+  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", configuracoes: "config" };
   var ABAS_ESCUTA = ["escuta", "escuta-mensagens", "escuta-plaquinhas", "escuta-catalogo"];
   var ABAS_CARTOES = ["cartoes", "cartoes-taxas"];
   var ABAS_RH = ["rh", "rh-escala", "rh-ocorrencias", "rh-banco", "rh-ferias", "rh-custos", "rh-saude", "rh-resumo"];
   var ABAS_VISAO = ["visao"];
-  var ABAS = ABAS_VISAO.concat(ABAS_CAIXA, ABAS_ESCUTA, ABAS_CARTOES, ABAS_RH);
-  var TITULOS = { visao: "Visão geral", caixa: "Conferência de caixa", cartoes: "Cartões", escuta: "Veneza Escuta", rh: "Recursos humanos" };
+  var ABAS = ABAS_VISAO.concat(ABAS_CAIXA, ABAS_HISTORICO, Object.keys(ABAS_SOLTAS), ABAS_ESCUTA, ABAS_CARTOES, ABAS_RH);
+  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos",
+    config: "Configurações", cartoes: "Cartões", escuta: "Veneza Escuta", rh: "Funcionários" };
+  function moduloDaAba(aba) {
+    if (ABAS_SOLTAS[aba]) return ABAS_SOLTAS[aba];
+    if (ABAS_HISTORICO.indexOf(aba) >= 0) return "historico";
+    if (ABAS_ESCUTA.indexOf(aba) >= 0) return "escuta";
+    if (ABAS_CARTOES.indexOf(aba) >= 0) return "cartoes";
+    if (ABAS_RH.indexOf(aba) >= 0) return "rh";
+    return ABAS_VISAO.indexOf(aba) >= 0 ? "visao" : "caixa";
+  }
+  // Menu lateral escondido no celular (☰)
+  function abrirMenu(abrir) {
+    document.getElementById("app").classList.toggle("menu-aberto", abrir);
+    $("menu-fundo").hidden = !abrir;
+    $("menu-botao").setAttribute("aria-expanded", String(abrir));
+  }
 
+  function saudacao() {
+    var h = new Date().getHours();
+    return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  }
   // "terça-feira, 11 de novembro de 2026"
   function dataLonga(iso) {
     var p = iso.split("-");
@@ -228,10 +249,11 @@
   function mostrarAba() {
     var aba = location.hash.replace("#", "");
     if (ABAS.indexOf(aba) < 0) aba = "visao";
-    var modulo = ABAS_VISAO.indexOf(aba) >= 0 ? "visao" : ABAS_ESCUTA.indexOf(aba) >= 0 ? "escuta" : ABAS_CARTOES.indexOf(aba) >= 0 ? "cartoes" :
-      ABAS_RH.indexOf(aba) >= 0 ? "rh" : "caixa";
+    var modulo = moduloDaAba(aba);
+    abrirMenu(false);
     $("pagina-titulo").textContent = TITULOS[modulo];
     $("pagina-sub").textContent = modulo === "visao" || modulo === "caixa" ? dataLonga(hojeISO()) : "";
+    if (modulo === "visao") $("pagina-titulo").textContent = saudacao();
     $("conta-menu").hidden = true;
     ABAS.forEach(function (a) { $("aba-" + a).hidden = a !== aba; });
     Array.prototype.forEach.call(document.querySelectorAll(".abas a"), function (a) {
@@ -263,6 +285,8 @@
     if (aba === "movimentos") listarMovimentosDoDia();
     if (aba === "relatorio" && !relatorioGerado) gerarRelatorio();
     if (aba === "importar") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
+    if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
+    if (aba === "produtos") window.ImportarCielo.mostrarProdutos();
   }
 
   /* ========================= Módulo 1: Conferência ========================= */
@@ -694,7 +718,7 @@
   /* ---------------- Tela inicial do Caixa e escolha da contagem ---------------- */
 
   var voltarAoHistorico = false;
-  var inicio = { data: "", confs: [], pedido: 0 };
+  var inicio = { data: "", confs: [], anteriores: [], pedido: 0 };
   var escolha = { modo: "nova", data: "", caixa: "", tipo: "", confs: [] };
 
   function mostrarVista(v) {
@@ -741,10 +765,12 @@
     desenharRascunhoInicio();
     if (!db) return;
     var pedido = ++inicio.pedido;
-    db.listarConferencias({ de: data, ate: data }).then(function (confs) {
+    var de = window.Feriados.somarDias(data, -10);
+    db.listarConferencias({ de: de, ate: data }).then(function (todas) {
       if (pedido !== inicio.pedido) return;
       inicio.data = data;
-      inicio.confs = confs;
+      inicio.anteriores = todas || [];
+      inicio.confs = inicio.anteriores.filter(function (c) { return c.data === data; });
       desenharInicio();
     }, function (e) {
       if (pedido !== inicio.pedido) return;
@@ -787,6 +813,14 @@
       if (sit.estado === "fechado") {
         html += '<div class="cx-resultado res-' + res[0] + '">' + res[1] + "<div><strong>" + escapar(res[2]) + "</strong><span>" + escapar(res[3]) + "</span></div></div>";
       }
+    }
+    // Troco não separado no último fechamento (ontem ou hoje): dá para separar depois, antes da próxima abertura
+    var ultimoF = sit.estado !== "aberto" ? C.ultimoFechamento(inicio.anteriores, cx.id, inicio.data, "") : null;
+    var semTroco = ultimoF && ultimoF.contagem && !(ultimoF.troco_separado && Object.keys(ultimoF.troco_separado).length);
+    if (semTroco) {
+      html += '<div class="cx-troco"><p class="mini">O troco do fechamento de ' + escapar(ultimoF.data === inicio.data ? "hoje" : C.dataBR(ultimoF.data).slice(0, 5)) +
+        " às " + escapar(C.horaCurta(ultimoF.hora)) + ' não foi separado.</p><button type="button" class="botao" data-troco-de="' + escapar(ultimoF.id) +
+        '">Separar o troco agora</button></div>';
     }
     html += '<div class="cx-acoes">' + (sit.estado === "aberto"
       ? '<button type="button" class="botao primario" data-acao="fechamento" data-caixa="' + escapar(cx.id) + '">Fechar caixa</button>'
@@ -939,6 +973,12 @@
       desenharRascunhoInicio();
     });
     $("inicio-caixas").addEventListener("click", function (ev) {
+      var tr = ev.target.closest("button[data-troco-de]");
+      if (tr) {
+        var f = inicio.anteriores.filter(function (x) { return x.id === tr.dataset.trocoDe; })[0];
+        if (f) window.Troco.separarDe(f);
+        return;
+      }
       var acao = ev.target.closest("button[data-acao]");
       if (acao) { contagemRapida(acao.dataset.caixa, acao.dataset.acao); return; }
       var b = ev.target.closest("button[data-id]");
@@ -1904,6 +1944,9 @@
         toast("Tema " + t + (t === "automático" ? " (segue o aparelho)" : "") + ".");
       });
     });
+    $("menu-botao").addEventListener("click", function () { abrirMenu(!document.getElementById("app").classList.contains("menu-aberto")); });
+    $("menu-fundo").addEventListener("click", function () { abrirMenu(false); });
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") abrirMenu(false); });
     $("conta-botao").addEventListener("click", function () {
       var m = $("conta-menu");
       m.hidden = !m.hidden;

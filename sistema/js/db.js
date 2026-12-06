@@ -272,6 +272,14 @@
           });
         }, Promise.resolve()).then(function () { return { gravados: feitos }; });
       },
+      buscarProdutos: function (termo) {
+        var acao = "buscar produtos", t = String(termo || "").trim();
+        var q = cliente.from("produtos").select(CAMPOS_PRODUTO.join(","));
+        if (/^\d+$/.test(t)) q = t.length <= 6 ? q.or("codigo.eq." + t + ",ean.like.*" + t) : q.like("ean", "%" + t);
+        else t.split(/\s+/).forEach(function (p) { q = q.ilike("descricao", "%" + p.replace(/[%_,()]/g, "") + "%"); });
+        return q.order("estoque", { ascending: false, nullsFirst: false }).order("descricao").limit(60)
+          .then(resultado(acao), falhaRede(acao));
+      },
       resumoProdutos: function () {
         var acao = "carregar o cadastro de produtos";
         return Promise.all([
@@ -597,6 +605,14 @@
         lista.forEach(function (p) { produtosDemo[p.codigo] = Object.assign(filtrarCampos(p, CAMPOS_PRODUTO), { importado_em: new Date().toISOString() }); });
         if (progresso) progresso(lista.length, lista.length);
         return Promise.resolve({ gravados: lista.length });
+      },
+      buscarProdutos: function (termo) {
+        var t = String(termo || "").trim().toUpperCase(), partes = t.split(/\s+/);
+        var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; }).filter(function (p) {
+          if (/^\d+$/.test(t)) return String(p.codigo) === t || (p.ean || "").indexOf(t) >= 0;
+          return partes.every(function (x) { return p.descricao.toUpperCase().indexOf(x) >= 0; });
+        });
+        return Promise.resolve(l.slice(0, 60));
       },
       resumoProdutos: function () {
         var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; });
