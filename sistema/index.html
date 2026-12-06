@@ -223,6 +223,7 @@
           <div id="inicio-caixas"><p class="vazio">Carregando…</p></div>
           <div class="acoes">
             <button type="button" class="botao fantasma" id="inicio-conferir">Conferir cartões e PIX deste dia ›</button>
+            <button type="button" class="botao fantasma" id="inicio-resumo">Resumo do dia no WhatsApp</button>
           </div>
         </div>
 
@@ -422,6 +423,9 @@
             <button type="button" class="botao pequeno" id="cf-proximo" aria-label="Próximo dia">›</button>
           </div>
           <label class="campo compacto"><span class="invisivel">Dia</span><input type="date" id="cf-data" /></label>
+          <div class="acoes">
+            <button type="button" class="botao" id="cf-resumo">Resumo do dia no WhatsApp</button>
+          </div>
         </div>
         <div class="bloco" id="cf-conteudo"></div>
       </section>
@@ -1232,6 +1236,19 @@
     <div id="prateleira-corpo"></div>
   </dialog>
 
+  <!-- Conferência de caixa: resumo do dia para o WhatsApp -->
+  <dialog id="resumo" class="janela">
+    <div class="janela-topo">
+      <h2>Resumo do dia</h2>
+      <button type="button" class="botao fantasma" id="resumo-fechar" aria-label="Fechar">×</button>
+    </div>
+    <div class="acoes" id="resumo-acoes" hidden>
+      <button type="button" class="botao" id="resumo-copiar">Copiar</button>
+      <a class="botao primario" id="resumo-whats" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    </div>
+    <div id="resumo-texto" class="texto-registro texto-resumo"></div>
+  </dialog>
+
   <!-- Conferência de caixa: investigar diferença -->
   <dialog id="investigar" class="janela janela-larga">
     <div class="janela-topo">
@@ -1280,6 +1297,7 @@
   <script src="js/escuta-admin.js"></script>
   <script src="js/importar.js"></script>
   <script src="js/cupons.js"></script>
+  <script src="js/resumo.js"></script>
   <script src="js/conferir.js"></script>
   <script src="js/troco.js"></script>
   <script src="js/cartoes.js"></script>

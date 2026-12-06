@@ -514,6 +514,8 @@ th { font-weight: 700; color: var(--suave); font-size: .8rem; }
   border: 1px solid var(--borda);
   border-radius: var(--raio);
 }
+.texto-registro.texto-resumo { font-family: inherit; font-size: .95rem; line-height: 1.5; }
+a.botao { text-decoration: none; }
 .janela::backdrop { background: rgba(0, 0, 0, .45); }
 .janela-topo { display: flex; justify-content: space-between; align-items: center; }
 .janela-topo h2 { margin: 0; }

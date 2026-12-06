@@ -76,6 +76,8 @@ sistema/
   sw.js             ← service worker (só recebe as notificações e abre o sistema; sem cache)
   js/conferir.js    ← aba "Conferir": caixas do dia lado a lado (dinheiro, débito, crédito, PIX, coluna
                       Dia) + PIX Delivery do dia × BB + "Investigar" (conta em Investigar.quadroDoDia)
+  js/resumo.js      ← resumo do dia para o WhatsApp (puras + testes): vendido por forma (cupons), caixas, dinheiro,
+                      Cielo × Diamante, PIX Delivery × BB e o que falta; botão no Conferir e no início do Caixa
   js/troco.js       ← troco de amanhã: pergunta depois do fechamento, separação gaveta × cofre e oferta
                       na abertura seguinte (conta em Calculos.separarTroco)
   js/foto-cupom.js  ← foto do cupom: prepara a imagem (cinza, contraste, limiar adaptativo) e lê o texto no
@@ -193,6 +195,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   dinheiro = diferença dos fechamentos com cupom; cartões/PIX = Cielo − Diamante (+ = Cielo tem a mais).
   Diferenças que se anulam entre caixas viram nota ("venda passada na máquina do outro caixa"). O
   fechamento só mostra um link para o Conferir. No celular o topo usa nomes curtos (Caixa, Escuta...).
+- **Resumo do dia no WhatsApp** (dez/2026): "Resumo do dia no WhatsApp" no Conferir e no início do Caixa abre o texto
+  (`Resumo.textoDoDia`, usa `Investigar.quadroDoDia`) com Copiar e WhatsApp (`wa.me/?text=`, a pessoa escolhe o contato).
+  Caixa sem movimento no dia não aparece; o vendido só soma caixas com cupom (e diz qual ficou de fora).
 - **Investigar diferença**: toque num valor com diferença no Conferir.
   Só sugere (não muda nada sozinho) e, sem explicação, diz que não achou. No PIX Delivery, o Italo
   marca cada PIX de cliente que sobrou como de um caixa ou "Não é venda" (`banco_lancamentos.caixa`

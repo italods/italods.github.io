@@ -22,10 +22,9 @@
     $("cf-titulo").textContent = (d === u.hojeISO() ? "Hoje" : u.diaDaSemana(d)) + ", " + C.dataBR(d);
     $("cf-conteudo").innerHTML = '<p class="vazio">Carregando…</p>';
     var meu = ++pedido;
-    Promise.all([u.db.listarCielo({ de: d, ate: d }), u.db.listarMaquinas(), u.db.listarTrocas({ de: d, ate: d }),
-      u.db.listarBanco({ de: d, ate: d }), u.db.listarConferencias({ de: d, ate: d })]).then(function (r) {
+    buscar(d).then(function (k) {
       if (meu !== pedido) return;
-      K = { vendas: r[0] || [], maquinas: r[1] || [], trocas: r[2] || [], banco: r[3] || [], confs: r[4] || [], data: d };
+      K = k;
       desenhar();
     }, function (e) {
       if (meu !== pedido) return;
@@ -34,9 +33,41 @@
     });
   }
 
-  function calcular() {
-    quadro = IV.quadroDoDia({ caixas: u.caixas, conferencias: K.confs, vendas: K.vendas, maquinas: K.maquinas, trocas: K.trocas,
-      banco: K.banco, data: K.data, cielo: CI, bancoBB: BB });
+  function buscar(d) {
+    return Promise.all([u.db.listarCielo({ de: d, ate: d }), u.db.listarMaquinas(), u.db.listarTrocas({ de: d, ate: d }),
+      u.db.listarBanco({ de: d, ate: d }), u.db.listarConferencias({ de: d, ate: d })]).then(function (r) {
+      return { vendas: r[0] || [], maquinas: r[1] || [], trocas: r[2] || [], banco: r[3] || [], confs: r[4] || [], data: d };
+    });
+  }
+
+  function quadroDe(k) {
+    return IV.quadroDoDia({ caixas: u.caixas, conferencias: k.confs, vendas: k.vendas, maquinas: k.maquinas, trocas: k.trocas,
+      banco: k.banco, data: k.data, cielo: CI, bancoBB: BB });
+  }
+
+  function calcular() { quadro = quadroDe(K); }
+
+  /* ========================= Resumo do dia no WhatsApp ========================= */
+
+  var textoResumo = "";
+
+  function abrirResumo(d) {
+    d = d || data();
+    var dlg = $("resumo");
+    $("resumo-texto").textContent = "Montando o resumo…";
+    $("resumo-acoes").hidden = true;
+    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+    var pronto = K && K.data === d ? Promise.resolve(K) : buscar(d);
+    pronto.then(function (k) {
+      var r = window.Resumo.textoDoDia({ data: d, caixas: u.caixas, conferencias: k.confs, quadro: quadroDe(k) });
+      textoResumo = r.texto;
+      $("resumo-texto").textContent = r.texto;
+      $("resumo-whats").href = window.Resumo.linkWhatsApp(r.texto);
+      $("resumo-acoes").hidden = false;
+    }, function (e) {
+      $("resumo-texto").textContent = "Não foi possível montar o resumo.";
+      u.mostrarErro(e);
+    });
   }
 
   // Célula com o valor da diferença (positivo = Cielo/BB tem a mais; no dinheiro, sobra)
@@ -226,6 +257,12 @@
       var b = ev.target.closest("[data-investigar]");
       if (b) abrirInvestigar(b.dataset.investigar, b.dataset.caixa);
     });
+    $("cf-resumo").addEventListener("click", function () { abrirResumo(); });
+    $("resumo-copiar").addEventListener("click", function () { u.copiar(textoResumo); });
+    $("resumo-fechar").addEventListener("click", function () {
+      var dlg = $("resumo");
+      if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
+    });
     $("investigar-fechar").addEventListener("click", function () {
       var dlg = $("investigar");
       if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
@@ -238,5 +275,5 @@
     });
   }
 
-  window.Conferir = { iniciar: iniciar, mostrar: carregar, irPara: irPara };
+  window.Conferir = { iniciar: iniciar, mostrar: carregar, irPara: irPara, resumo: abrirResumo };
 })();

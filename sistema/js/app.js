@@ -1009,6 +1009,7 @@
     $("form-trocar").addEventListener("click", function () { abrirEscolha("trocar"); });
     $("formas-link").addEventListener("click", function () { window.Conferir.irPara($("conf-data").value); });
     $("inicio-conferir").addEventListener("click", function () { window.Conferir.irPara($("inicio-data").value || hojeISO()); });
+    $("inicio-resumo").addEventListener("click", function () { window.Conferir.resumo($("inicio-data").value || hojeISO()); });
     $("form-voltar").addEventListener("click", function () { mostrarVista("inicio"); carregarInicio(); window.scrollTo(0, 0); });
   }
 
@@ -2003,7 +2004,7 @@
     });
     window.Conferir.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, escapar: escapar, brl: brl, caixas: CAIXAS, nomeCaixa: nomeCaixa,
-      hojeISO: hojeISO, diaDaSemana: diaDaSemana
+      hojeISO: hojeISO, diaDaSemana: diaDaSemana, copiar: copiar
     });
     window.CuponsDiamante.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar,
