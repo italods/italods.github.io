@@ -1154,3 +1154,12 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .mapa-tirar { position: absolute; right: 0; top: 50%; transform: translateY(-50%); min-width: 44px; min-height: 44px; font-size: 1.3rem; }
 .mapa-ok { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--primaria); font-weight: 800; }
 .ficha-sub { margin: 16px 0 6px; font-size: 1rem; }
+
+/* Foto da prateleira / bipar */
+.prat-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; cursor: pointer; }
+.prat-item input { width: 24px; height: 24px; accent-color: var(--primaria); }
+.prat-item > span { display: grid; gap: 2px; }
+.prat-lista li { display: block; }
+.prat-camera { position: relative; border-radius: var(--raio-md); overflow: hidden; background: var(--texto); aspect-ratio: 4 / 3; max-height: 50vh; margin: 0 auto 10px; }
+.prat-camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prat-mira { position: absolute; left: 12%; right: 12%; top: 38%; bottom: 38%; border: 3px solid var(--superficie); border-radius: 10px; }

@@ -112,6 +112,11 @@
         '</div><button type="button" class="botao fantasma mapa-tirar" data-tirar="' + x.codigo + '" aria-label="Tirar daqui">×</button></li>';
     }).join("") + "</ul>" + (estado.produtos.length > 100 ? '<p class="suave mini">Mostrando 100 de ' + numeroBR(estado.produtos.length) + ".</p>" : "");
     html += '<h3 class="ficha-sub">Ligar produtos a este lugar</h3>' +
+      '<p class="suave mini">Tire foto de um trecho da prateleira (com as etiquetas de preço) ou bipe o código de barras de cada produto. ' +
+      "Lido neste aparelho: a foto não é enviada.</p>" +
+      '<div class="acoes"><label class="botao primario" for="prat-foto" id="prat-foto-rotulo" role="button" tabindex="0">Fotografar a prateleira</label>' +
+      '<input type="file" id="prat-foto" accept="image/*" capture="environment" hidden />' +
+      '<button type="button" class="botao" data-acao="bipar">Bipar os produtos</button></div>' +
       '<label class="campo"><span>Buscar por nome, código ou código de barras</span><input type="search" id="mapa-busca" autocomplete="off" placeholder="Ex.: biscoito" value="' +
       esc(estado.buscaTermo) + '" /></label><div id="mapa-busca-res">' + resultadosBusca() + "</div>";
     p.innerHTML = html;
@@ -221,6 +226,7 @@
         if (!b) return;
         if (b.dataset.acao === "fechar") { estado.sel = null; estado.produtos = null; desenharPlanta(); desenharPainel(); return; }
         if (b.dataset.acao === "salvar") { salvar(b); return; }
+        if (b.dataset.acao === "bipar") { window.PrateleiraTela.bipar(estado.sel, function () { carregarVendas(); }); return; }
         if (b.dataset.acao === "todos") {
           var ligados = {}; (estado.produtos || []).forEach(function (x) { ligados[x.codigo] = true; });
           ligar(estado.busca.filter(function (x) { return !ligados[x.codigo]; }).map(function (x) { return x.codigo; }), b);
@@ -233,6 +239,15 @@
           return;
         }
         if (b.dataset.local) selecionar(b.dataset.local);
+      });
+      $("mapa-painel").addEventListener("change", function (ev) {
+        if (ev.target.id !== "prat-foto" || !ev.target.files || !ev.target.files.length) return;
+        var arquivos = Array.prototype.slice.call(ev.target.files);
+        ev.target.value = "";
+        window.PrateleiraTela.lerFotos(arquivos, estado.sel, function () { carregarVendas(); });
+      });
+      $("mapa-painel").addEventListener("keydown", function (ev) {
+        if (ev.target.id === "prat-foto-rotulo" && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); $("prat-foto").click(); }
       });
       $("mapa-painel").addEventListener("input", function (ev) {
         if (ev.target.id !== "mapa-busca") return;

@@ -137,6 +137,36 @@
     }, function (e) { aoProgresso = null; throw e; });
   }
 
-  var FotoCupom = { lerTexto: lerTexto, prepararImagem: prepararImagem, limiar: true };
+  /*
+   * Foto de prateleira/etiquetas (texto espalhado, não um cupom): só tons de cinza e contraste, até 2000 px no lado
+   * maior, e o leitor no modo "texto solto" (psm 11). Devolve { texto, imagem } (a imagem serve para ler códigos de barras).
+   */
+  function lerTextoLivre(arquivo, progresso) {
+    if (arquivo.size > 25 * 1024 * 1024) return Promise.reject(new Error("Foto grande demais (mais de 25 MB)."));
+    aoProgresso = progresso || null;
+    if (aoProgresso) aoProgresso("Preparando a foto…");
+    var imagem = null;
+    return Promise.all([abrirImagem(arquivo), prepararTrabalhador()]).then(function (r) {
+      imagem = r[0];
+      var w = imagem.width, h = imagem.height, escala = Math.min(1, 2000 / Math.max(w, h));
+      var c = document.createElement("canvas");
+      c.width = Math.round(w * escala); c.height = Math.round(h * escala);
+      var ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.filter = "grayscale(1) contrast(1.4)";
+      ctx.drawImage(imagem, 0, 0, c.width, c.height);
+      return r[1].setParameters({ tessedit_pageseg_mode: "11" }).then(function () { return r[1].recognize(c); })
+        .then(function (res) {
+          return r[1].setParameters({ tessedit_pageseg_mode: "6" }).then(function () { return res; });
+        });
+    }, function (e) {
+      if (/heic|heif/i.test(arquivo.type + arquivo.name)) throw new Error("Este navegador não abre fotos HEIC. Na câmera do iPhone, use \"Mais compatível\" (JPG) ou tire a foto pelo próprio sistema.");
+      throw e;
+    }).then(function (res) {
+      aoProgresso = null;
+      return { texto: (res && res.data && res.data.text) || "", imagem: imagem };
+    }, function (e) { aoProgresso = null; throw e; });
+  }
+
+  var FotoCupom = { lerTexto: lerTexto, lerTextoLivre: lerTextoLivre, prepararImagem: prepararImagem, abrirImagem: abrirImagem, limiar: true };
   window.FotoCupom = FotoCupom;
 })();

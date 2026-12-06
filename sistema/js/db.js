@@ -321,6 +321,19 @@
         }
         return proximo(null);
       },
+      // Cadastro inteiro (só o necessário para reconhecer produtos na foto da prateleira)
+      catalogoProdutos: function (progresso) {
+        var acao = "carregar o cadastro de produtos", todos = [];
+        function pagina(de) {
+          return cliente.from("produtos").select("codigo, descricao, ean, preco_centavos").order("codigo").range(de, de + 999)
+            .then(resultado(acao), falhaRede(acao)).then(function (l) {
+              todos = todos.concat(l || []);
+              if (progresso) progresso(todos.length);
+              return l && l.length === 1000 ? pagina(de + 1000) : todos;
+            });
+        }
+        return pagina(0);
+      },
       // Mapa da loja: anotações de cada lugar, produtos ligados e vendas por lugar
       mapaLocais: function () {
         return cliente.from("mapa_locais").select("id, setor, prateleiras, observacao")
@@ -697,6 +710,12 @@
       },
       listarVendas: function (mes) { return Promise.resolve((vendasDemo[mes] || []).slice()); },
       mesesVendas: function () { return Promise.resolve(Object.keys(vendasDemo).sort().reverse()); },
+      catalogoProdutos: function () {
+        return Promise.resolve(Object.keys(produtosDemo).map(function (k) {
+          var p = produtosDemo[k];
+          return { codigo: p.codigo, descricao: p.descricao, ean: p.ean, preco_centavos: p.preco_centavos };
+        }));
+      },
       mapaLocais: function () { return Promise.resolve(ler("mapa_locais")); },
       salvarMapaLocal: function (l) {
         var lista = ler("mapa_locais").filter(function (x) { return x.id !== l.id; });

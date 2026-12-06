@@ -55,6 +55,10 @@ sistema/
   js/mapa.js        ← mapa da loja (puras + testes): planta em escala (cm, da "Planta-Baixa-Veneza"), lugares (faces a/b e
                       ponta das gôndolas, paredes, horti, freezers, caixas...), SVG em pé (celular) ou deitado (tela larga)
   js/mapa-tela.js   ← tela "Mapa da loja" (#mapa): cores pelas vendas do mês, anotação do lugar e ligar produtos
+  js/prateleira.js  ← foto da prateleira → produtos (puras + testes): índice do cadastro, código de barras (sem zeros à
+                      esquerda), texto das etiquetas (palavras raras valem mais, 1 letra errada, preço que confere)
+  js/prateleira-tela.js ← "Fotografar a prateleira" (Tesseract psm 11 + BarcodeDetector) e "Bipar os produtos" (câmera
+                      ao vivo) no lugar do mapa; sugestões marcadas, o Italo confirma em "Ligar"
   js/cartoes.js     ← área "Cartões": abas Conciliação (#cartoes) e Taxas (#cartoes-taxas)
   js/rh.js          ← RH (puras + testes): escala rotativa (com almoço), dia do funcionário (férias, suspensão),
                       resumo do mês, escala da semana para o WhatsApp
@@ -211,7 +215,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - Páginas do sistema com `<meta name="robots" content="noindex">`.
 - Fonte Manrope pelo Google Fonts (única exceção à regra abaixo). Bibliotecas só por CDN com versão exata (jsDelivr/cdnjs): supabase-js 2.109.0, jsPDF 2.5.2,
   Chart.js 4.5.1, pdf.js (pdfjs-dist) 4.10.38 (build "legacy", módulo carregado com `import()`),
-  Tesseract.js 5.1.1 (+ tesseract.js-core 5.1.1 e @tesseract.js-data/por 1.0.0, ~5,5 MB na primeira foto).
+  Tesseract.js 5.1.1 (+ tesseract.js-core 5.1.1 e @tesseract.js-data/por 1.0.0, ~5,5 MB na primeira foto),
+  barcode-detector 3.2.5 (só quando o navegador não tem BarcodeDetector, ex.: iPhone; baixa o zxing-wasm 3.1.8).
   jsPDF, Chart.js, pdf.js e Tesseract.js são carregados só quando usados.
 - Não apagar nem renomear as páginas antigas. Para incluir um caixa, editar `CAIXAS` em
   `sistema/config.js` (não mudar o `id` de um caixa já usado).
@@ -251,7 +256,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - **Mapa da loja** (dez/2026, 3ª etapa): a planta fica em `mapa.js` (medidas da planta baixa que o Italo mandou; mudou a loja,
   mude lá sem reusar ids). Tocar num lugar abre o painel: setor/prateleiras/observação (`mapa_locais`) e produtos ligados
   (`mapa_produtos`; busca + "Ligar os N encontrados"). As cores são as vendas do mês dos produtos ligados (4 níveis pelo maior
-  lugar; tracejado = tem produtos e não vendeu). Depois: gôndolas por foto e mapa de calor por câmera. A ficha do produto
+  lugar; tracejado = tem produtos e não vendeu). **Fotos** (dez/2026): no lugar, "Fotografar a prateleira" (texto das
+  etiquetas + códigos de barras, lido no aparelho, a foto não é enviada nem guardada) ou "Bipar os produtos" (câmera ao vivo);
+  nada é ligado sem o Italo confirmar. Depois: mapa de calor por câmera. A ficha do produto
   ficou para o fim (pedido do Italo).
 
 ### RH
