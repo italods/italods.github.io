@@ -1118,3 +1118,39 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .vendas-filtro[aria-pressed="true"] { background: var(--texto); color: var(--superficie); border-color: var(--texto); }
 .vendas-filtro[aria-pressed="true"] .etiqueta { background: var(--superficie); color: var(--texto); }
 .produto-preco.negativo { color: var(--falta); }
+
+/* Mapa da loja */
+.mapa-topo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; margin-bottom: 12px; }
+.mapa-topo .campo { min-width: 220px; margin: 0; }
+.mapa-legenda { display: flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--suave); padding-bottom: 12px; }
+.mapa-legenda i { width: 22px; height: 14px; border-radius: 3px; border: 1px solid var(--borda-forte); }
+.mapa-legenda span { margin: 0 4px; }
+.mapa-layout { display: grid; gap: 12px; }
+.mapa-planta { padding: 8px; overflow: hidden; }
+.mapa-painel-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mapa-painel-topo h2 { margin: 0; font-size: 1.15rem; }
+.mapa-svg { display: block; width: 100%; height: auto; max-width: 520px; margin: 0 auto; touch-action: manipulation; }
+@media (min-width: 700px) { .mapa-svg { max-width: none; } }
+.mapa-parede { fill: var(--superficie); stroke: var(--texto); stroke-width: 8; }
+.mapa-divisa { stroke: var(--suave); stroke-width: 4; stroke-dasharray: 20 12; }
+.mapa-porta { stroke: var(--primaria); stroke-width: 16; }
+.mapa-fixo { fill: var(--superficie-2); stroke: var(--borda); stroke-width: 3; }
+.mapa-local { fill: var(--superficie-2); stroke: var(--borda-forte); stroke-width: 3; cursor: pointer; }
+.mapa-local:hover, .mapa-local:focus { stroke: var(--primaria); stroke-width: 8; outline: none; }
+.mapa-local.nivel-ligado { fill: var(--superficie); stroke: var(--primaria); stroke-dasharray: 10 6; }
+.mapa-local.nivel-1 { fill: var(--primaria); fill-opacity: .2; }
+.mapa-local.nivel-2 { fill: var(--primaria); fill-opacity: .42; }
+.mapa-local.nivel-3 { fill: var(--primaria); fill-opacity: .66; }
+.mapa-local.nivel-4 { fill: var(--primaria); fill-opacity: .92; }
+.mapa-legenda .nivel-1 { background: color-mix(in srgb, var(--primaria) 20%, transparent); }
+.mapa-legenda .nivel-2 { background: color-mix(in srgb, var(--primaria) 42%, transparent); }
+.mapa-legenda .nivel-3 { background: color-mix(in srgb, var(--primaria) 66%, transparent); }
+.mapa-legenda .nivel-4 { background: color-mix(in srgb, var(--primaria) 92%, transparent); }
+.mapa-local.selecionado { stroke: var(--texto); stroke-width: 12; }
+.mapa-nome { fill: var(--texto); font-weight: 800; pointer-events: none; paint-order: stroke; stroke: var(--superficie); stroke-width: 9px; stroke-linejoin: round; }
+.mapa-nome.fixo { fill: var(--suave); font-weight: 600; }
+.mapa-rotulo-fora { fill: var(--suave); font-size: 40px; font-weight: 800; letter-spacing: .08em; }
+.mapa-item { position: relative; padding-right: 52px !important; }
+.mapa-tirar { position: absolute; right: 0; top: 50%; transform: translateY(-50%); min-width: 44px; min-height: 44px; font-size: 1.3rem; }
+.mapa-ok { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--primaria); font-weight: 800; }
+.ficha-sub { margin: 16px 0 6px; font-size: 1rem; }

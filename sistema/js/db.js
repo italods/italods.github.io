@@ -273,12 +273,12 @@
           });
         }, Promise.resolve()).then(function () { return { gravados: feitos }; });
       },
-      buscarProdutos: function (termo) {
+      buscarProdutos: function (termo, limite) {
         var acao = "buscar produtos", t = String(termo || "").trim();
         var q = cliente.from("produtos").select(CAMPOS_PRODUTO.join(","));
         if (/^\d+$/.test(t)) q = t.length <= 6 ? q.or("codigo.eq." + t + ",ean.like.*" + t) : q.like("ean", "%" + t);
         else t.split(/\s+/).forEach(function (p) { q = q.ilike("descricao", "%" + p.replace(/[%_,()]/g, "") + "%"); });
-        return q.order("estoque", { ascending: false, nullsFirst: false }).order("descricao").limit(60)
+        return q.order("estoque", { ascending: false, nullsFirst: false }).order("descricao").limit(limite || 60)
           .then(resultado(acao), falhaRede(acao));
       },
       // Vendas do mês (Curva ABC): grava o mês inteiro e tira os produtos que não estão mais no relatório
@@ -320,6 +320,36 @@
           });
         }
         return proximo(null);
+      },
+      // Mapa da loja: anotações de cada lugar, produtos ligados e vendas por lugar
+      mapaLocais: function () {
+        return cliente.from("mapa_locais").select("id, setor, prateleiras, observacao")
+          .then(resultado("carregar o mapa"), falhaRede("carregar o mapa"));
+      },
+      salvarMapaLocal: function (l) {
+        return cliente.from("mapa_locais").upsert({ id: l.id, setor: l.setor || "", prateleiras: l.prateleiras == null ? null : l.prateleiras,
+          observacao: l.observacao || "" }, { onConflict: "id" }).then(resultado("salvar o lugar"), falhaRede("salvar o lugar"));
+      },
+      mapaVendas: function (mes) {
+        return cliente.rpc("mapa_vendas", { p_mes: mes || "1900-01-01" }).then(resultado("carregar as vendas do mapa"), falhaRede("carregar as vendas do mapa"));
+      },
+      mapaProdutosDoLocal: function (local, mes) {
+        return cliente.rpc("mapa_produtos_do_local", { p_local: local, p_mes: mes || "1900-01-01" })
+          .then(resultado("carregar os produtos do lugar"), falhaRede("carregar os produtos do lugar"));
+      },
+      ligarProdutos: function (local, codigos) {
+        var acao = "ligar os produtos", lotes = [];
+        for (var i = 0; i < codigos.length; i += 500) lotes.push(codigos.slice(i, i + 500));
+        return lotes.reduce(function (p, lote) {
+          return p.then(function () {
+            return cliente.from("mapa_produtos").upsert(lote.map(function (c) { return { codigo: c, local: local }; }),
+              { onConflict: "codigo,local", ignoreDuplicates: true }).then(resultado(acao), falhaRede(acao));
+          });
+        }, Promise.resolve());
+      },
+      desligarProduto: function (local, codigo) {
+        return cliente.from("mapa_produtos").delete().eq("local", local).eq("codigo", codigo)
+          .then(resultado("tirar o produto do lugar"), falhaRede("tirar o produto do lugar"));
       },
       paradosVendas: function (mes, limite) {
         var acao = "carregar os produtos parados";
@@ -652,13 +682,13 @@
         if (progresso) progresso(lista.length, lista.length);
         return Promise.resolve({ gravados: lista.length });
       },
-      buscarProdutos: function (termo) {
+      buscarProdutos: function (termo, limite) {
         var t = String(termo || "").trim().toUpperCase(), partes = t.split(/\s+/);
         var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; }).filter(function (p) {
           if (/^\d+$/.test(t)) return String(p.codigo) === t || (p.ean || "").indexOf(t) >= 0;
           return partes.every(function (x) { return p.descricao.toUpperCase().indexOf(x) >= 0; });
         });
-        return Promise.resolve(l.slice(0, 60));
+        return Promise.resolve(l.slice(0, limite || 60));
       },
       importarVendas: function (mes, lista, progresso) {
         vendasDemo[mes] = lista.map(function (v) { return filtrarCampos(v, CAMPOS_VENDA); });
@@ -667,6 +697,46 @@
       },
       listarVendas: function (mes) { return Promise.resolve((vendasDemo[mes] || []).slice()); },
       mesesVendas: function () { return Promise.resolve(Object.keys(vendasDemo).sort().reverse()); },
+      mapaLocais: function () { return Promise.resolve(ler("mapa_locais")); },
+      salvarMapaLocal: function (l) {
+        var lista = ler("mapa_locais").filter(function (x) { return x.id !== l.id; });
+        lista.push({ id: l.id, setor: l.setor || "", prateleiras: l.prateleiras, observacao: l.observacao || "" });
+        gravar("mapa_locais", lista);
+        return Promise.resolve(null);
+      },
+      mapaVendas: function (mes) {
+        var vendas = vendasDemo[mes] || [], r = {};
+        var porCod = {}; vendas.forEach(function (v) { porCod[v.codigo] = v; });
+        ler("mapa_produtos").forEach(function (g) {
+          var x = r[g.local] || (r[g.local] = { local: g.local, produtos: 0, vendidos: 0, total_centavos: 0, lucro_centavos: 0 });
+          x.produtos++;
+          var v = porCod[g.codigo];
+          if (v) { x.vendidos++; x.total_centavos += v.total_centavos; x.lucro_centavos += v.lucro_centavos || 0; }
+        });
+        return Promise.resolve(Object.keys(r).map(function (k) { return r[k]; }));
+      },
+      mapaProdutosDoLocal: function (local, mes) {
+        var porCod = {}; (vendasDemo[mes] || []).forEach(function (v) { porCod[v.codigo] = v; });
+        var l = ler("mapa_produtos").filter(function (g) { return g.local === local && produtosDemo[g.codigo]; }).map(function (g) {
+          var p = produtosDemo[g.codigo], v = porCod[g.codigo] || {};
+          return { codigo: p.codigo, descricao: p.descricao, unidade: p.unidade, preco_centavos: p.preco_centavos, estoque: p.estoque,
+            quantidade: v.quantidade == null ? null : v.quantidade, total_centavos: v.total_centavos == null ? null : v.total_centavos,
+            lucro_centavos: v.lucro_centavos == null ? null : v.lucro_centavos, classe: v.classe || null };
+        });
+        l.sort(function (a, b) { return (b.total_centavos || 0) - (a.total_centavos || 0) || a.descricao.localeCompare(b.descricao); });
+        return Promise.resolve(l);
+      },
+      ligarProdutos: function (local, codigos) {
+        var lista = ler("mapa_produtos"), tem = {};
+        lista.forEach(function (g) { tem[g.codigo + "|" + g.local] = true; });
+        codigos.forEach(function (c) { if (!tem[c + "|" + local]) lista.push({ codigo: c, local: local }); });
+        gravar("mapa_produtos", lista);
+        return Promise.resolve(null);
+      },
+      desligarProduto: function (local, codigo) {
+        gravar("mapa_produtos", ler("mapa_produtos").filter(function (g) { return !(g.local === local && g.codigo === codigo); }));
+        return Promise.resolve(null);
+      },
       paradosVendas: function (mes, limite) {
         var vendidos = {};
         (vendasDemo[mes] || []).forEach(function (v) { vendidos[v.codigo] = true; });

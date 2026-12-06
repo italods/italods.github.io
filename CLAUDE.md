@@ -52,6 +52,9 @@ sistema/
   js/vendas.js      ← vendas do mês (puras + testes): lê a "Curva ABC de Produtos - Vendas" do Diamante (.xlsx, por
                       Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
   js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
+  js/mapa.js        ← mapa da loja (puras + testes): planta em escala (cm, da "Planta-Baixa-Veneza"), lugares (faces a/b e
+                      ponta das gôndolas, paredes, horti, freezers, caixas...), SVG em pé (celular) ou deitado (tela larga)
+  js/mapa-tela.js   ← tela "Mapa da loja" (#mapa): cores pelas vendas do mês, anotação do lugar e ligar produtos
   js/cartoes.js     ← área "Cartões": abas Conciliação (#cartoes) e Taxas (#cartoes-taxas)
   js/rh.js          ← RH (puras + testes): escala rotativa (com almoço), dia do funcionário (férias, suspensão),
                       resumo do mês, escala da semana para o WhatsApp
@@ -103,6 +106,8 @@ supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada us
                       chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função vendas_parados (com estoque e sem venda no mês)
+supabase/mapa.sql ← mapa_locais (setor, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar) e as funções
+                      mapa_vendas e mapa_produtos_do_local (rodar depois do vendas.sql)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -243,6 +248,11 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   `lucro_centavos` null, fora da margem. Produto vendido em duas unidades (UN e KG) vem em duas linhas: soma numa só.
   Tela #vendas (Gestão): Vendido, Lucro bruto, Curva A, Parados + listas Mais vendidos, Mais lucro, Margem baixa (<10%),
   Sem custo e Parados (`vendas_parados`, pelo estoque do último cadastro de produtos).
+- **Mapa da loja** (dez/2026, 3ª etapa): a planta fica em `mapa.js` (medidas da planta baixa que o Italo mandou; mudou a loja,
+  mude lá sem reusar ids). Tocar num lugar abre o painel: setor/prateleiras/observação (`mapa_locais`) e produtos ligados
+  (`mapa_produtos`; busca + "Ligar os N encontrados"). As cores são as vendas do mês dos produtos ligados (4 níveis pelo maior
+  lugar; tracejado = tem produtos e não vendeu). Depois: gôndolas por foto e mapa de calor por câmera. A ficha do produto
+  ficou para o fim (pedido do Italo).
 
 ### RH
 - Dados dos funcionários **só no banco** (nunca no código nem nos testes: nomes inventados). Ficha completa
@@ -334,6 +344,8 @@ psql -d teste -f supabase/testes/rh.test.sql       # idem (RH)
 psql -d teste -f supabase/produtos.sql
 psql -d teste -f supabase/vendas.sql
 psql -d teste -f supabase/testes/vendas.test.sql   # idem (vendas do mês)
+psql -d teste -f supabase/mapa.sql
+psql -d teste -f supabase/testes/mapa.test.sql     # idem (mapa da loja)
 ```
 
 ## Publicar
