@@ -577,6 +577,18 @@
       <!-- ========================= CONFIGURAÇÕES ========================= -->
       <section id="aba-configuracoes" class="aba" hidden>
         <div class="bloco">
+          <h2>Avisos no celular</h2>
+          <p class="suave mini">Todo dia às 21h o sistema confere se ficou algo para trás (caixa sem fechamento, fechamento sem
+            cupom, Cielo ou extrato atrasados) e manda uma notificação. Se estiver tudo em dia, não manda nada.</p>
+          <p id="avisos-situacao" class="suave mini">Carregando…</p>
+          <div class="acoes">
+            <button type="button" class="botao primario" id="avisos-ligar" hidden>Ligar avisos neste aparelho</button>
+            <button type="button" class="botao" id="avisos-testar" hidden>Mandar um aviso de teste</button>
+            <button type="button" class="botao" id="avisos-desligar" hidden>Desligar</button>
+          </div>
+          <p class="suave mini" id="avisos-previa"></p>
+        </div>
+        <div class="bloco">
           <h2>Máquinas</h2>
           <p class="suave mini">Cada máquina tem um caixa padrão. Se um dia ela ficar em outro caixa, registre a troca abaixo.</p>
           <div id="maquinas-lista"><p class="vazio">Carregando…</p></div>
@@ -1231,6 +1243,7 @@
   <script src="js/painel.js"></script>
   <script src="js/visao.js"></script>
   <script src="js/foto-cupom.js"></script>
+  <script src="js/avisos-tela.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

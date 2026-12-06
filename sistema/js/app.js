@@ -285,7 +285,7 @@
     if (aba === "movimentos") listarMovimentosDoDia();
     if (aba === "relatorio" && !relatorioGerado) gerarRelatorio();
     if (aba === "importar") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
-    if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
+    if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); window.AvisosTela.mostrar(); }
     if (aba === "produtos") window.ImportarCielo.mostrarProdutos();
   }
 
@@ -2007,6 +2007,9 @@
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar,
       brl: brl, caixas: CAIXAS, nomeCaixa: nomeCaixa, dataBR: C.dataBR, horaCurta: C.horaCurta, lerTextoPdf: lerTextoPdf,
       aoGravar: function () { relatorioGerado = false; }
+    });
+    window.AvisosTela.iniciar({
+      db: db, demo: DEMO, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar
     });
     window.ImportarCielo.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar,

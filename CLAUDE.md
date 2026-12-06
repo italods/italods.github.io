@@ -60,6 +60,10 @@ sistema/
   js/visao.js       ← tela "Visão geral" (#visao, a primeira depois do login)
   js/importar.js    ← "Enviar arquivo" (escolha do tipo, prévias do CSV da Cielo, do extrato do BB e dos produtos),
                       "Configurações" (CNPJ da loja, máquinas, trocas) e a busca de produtos
+  js/avisos.js      ← lembrete da noite (puras + testes): caixa sem fechamento, fechamento sem cupom, Cielo/extrato
+                      atrasados. CÓPIA em supabase/functions/avisos/ (o teste confere)
+  js/avisos-tela.js ← Configurações > "Avisos no celular": liga/desliga (Web Push), prévia e aviso de teste
+  sw.js             ← service worker (só recebe as notificações e abre o sistema; sem cache)
   js/conferir.js    ← aba "Conferir": caixas do dia lado a lado (dinheiro, débito, crédito, PIX, coluna
                       Dia) + PIX Delivery do dia × BB + "Investigar" (conta em Investigar.quadroDoDia)
   js/troco.js       ← troco de amanhã: pergunta depois do fechamento, separação gaveta × cofre e oferta
@@ -91,6 +95,9 @@ supabase/functions/cupons-drive/ ← função do Supabase (Deno): recebe os PDFs
                       confere): mudou um, copie e publique a função de novo (verify_jwt = false)
 supabase/apps-script/cupons-drive.gs ← Google Apps Script que roda na conta da loja (script.google.com) e manda
                       os PDFs da pasta. No repositório a SENHA fica "COLE_AQUI_A_SENHA" (a verdadeira só no Google)
+supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada usuário) e o pg_cron "avisos-noite"
+                      (00:00 UTC = 21h do Piauí) que chama a função supabase/functions/avisos (verify_jwt = false;
+                      chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
@@ -221,6 +228,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   Produtos (#produtos): busca por nome (todas as palavras), código ou código de barras.
 - **Troco depois**: se o troco não foi separado no fechamento, o cartão do caixa no início (Caixa) mostra "Separar o troco
   agora" até a próxima abertura (`Troco.separarDe`, mesma conta e mesma tela do fechamento).
+- **Avisos no celular** (dez/2026): às 21h, se houver pendência (`Avisos.lembrete`), notificação em todos os aparelhos
+  ligados; sem pendência, nada. No iPhone só funciona com o sistema na tela inicial (iOS 16.4+).
 - **Cadastro de produtos** (dez/2026, 1ª etapa do ERP Veneza): Importar > "Cadastro de produtos (Diamante)" lê o
   Relatório de Produtos em .xlsx e grava em `produtos` (código, EAN, referência, descrição sem o prefixo "código - ",
   unidade, preço em centavos, estoque com a data/hora do relatório). Reimportar atualiza pelo código (upsert).
