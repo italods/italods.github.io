@@ -1106,3 +1106,15 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .cx-troco { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--raio-md); background: var(--aviso-fundo); color: var(--aviso-texto); }
 .cx-troco p { margin: 0; }
 .cx-troco .botao { width: 100%; }
+
+/* Vendas do mês */
+.vendas-topo { max-width: 320px; margin-bottom: 12px; }
+.vendas-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.vendas-filtro {
+  min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 700; font-size: .9rem; color: var(--texto);
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.vendas-filtro[aria-pressed="true"] { background: var(--texto); color: var(--superficie); border-color: var(--texto); }
+.vendas-filtro[aria-pressed="true"] .etiqueta { background: var(--superficie); color: var(--texto); }
+.produto-preco.negativo { color: var(--falta); }

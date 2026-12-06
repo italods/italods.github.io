@@ -14,6 +14,7 @@
   var CAMPOS_MAQUINA = ["numero", "apelido", "caixa", "ativa"];
   var CAMPOS_TROCA = ["data", "maquina", "caixa", "hora_de", "hora_ate", "observacao"];
   var CAMPOS_PRODUTO = ["codigo", "ean", "referencia", "descricao", "unidade", "preco_centavos", "estoque", "estoque_em"];
+  var CAMPOS_VENDA = ["codigo", "descricao", "unidade", "quantidade", "total_centavos", "lucro_centavos", "classe", "estoque"];
   var CAMPOS_BANCO = ["chave", "data", "hora", "data_lancamento", "tipo", "categoria", "pagador_tipo", "pagador",
     "documento", "valor_centavos"];
   var CAMPOS_TAXA = ["modalidade", "bandeira", "parcelas", "taxa", "prazo_dias_uteis"];
@@ -280,6 +281,50 @@
         return q.order("estoque", { ascending: false, nullsFirst: false }).order("descricao").limit(60)
           .then(resultado(acao), falhaRede(acao));
       },
+      // Vendas do mês (Curva ABC): grava o mês inteiro e tira os produtos que não estão mais no relatório
+      importarVendas: function (mes, lista, progresso) {
+        var acao = "gravar as vendas do mês", feitos = 0, lotes = [], agora = new Date().toISOString();
+        for (var i = 0; i < lista.length; i += 1000) lotes.push(lista.slice(i, i + 1000));
+        return lotes.reduce(function (p, lote) {
+          return p.then(function () {
+            return cliente.from("vendas_mensais").upsert(lote.map(function (v) {
+              return Object.assign(filtrarCampos(v, CAMPOS_VENDA), { mes: mes, importado_em: agora });
+            }), { onConflict: "mes,codigo" })
+              .then(resultado(acao), falhaRede(acao))
+              .then(function () { feitos += lote.length; if (progresso) progresso(feitos, lista.length); });
+          });
+        }, Promise.resolve()).then(function () {
+          return cliente.from("vendas_mensais").delete().eq("mes", mes).lt("importado_em", agora).then(resultado(acao), falhaRede(acao));
+        }).then(function () { return { gravados: feitos }; });
+      },
+      listarVendas: function (mes) {
+        var acao = "carregar as vendas do mês", todas = [];
+        function pagina(de) {
+          return cliente.from("vendas_mensais").select(CAMPOS_VENDA.join(",")).eq("mes", mes).order("codigo").range(de, de + 999)
+            .then(resultado(acao), falhaRede(acao)).then(function (l) {
+              todas = todas.concat(l || []);
+              return l && l.length === 1000 ? pagina(de + 1000) : todas;
+            });
+        }
+        return pagina(0);
+      },
+      mesesVendas: function () {
+        var acao = "carregar os meses de vendas", meses = [];
+        function proximo(antes) {
+          var q = cliente.from("vendas_mensais").select("mes").order("mes", { ascending: false }).limit(1);
+          if (antes) q = q.lt("mes", antes);
+          return q.then(resultado(acao), falhaRede(acao)).then(function (l) {
+            if (!l || !l.length || meses.length >= 24) return meses;
+            meses.push(l[0].mes);
+            return proximo(l[0].mes);
+          });
+        }
+        return proximo(null);
+      },
+      paradosVendas: function (mes, limite) {
+        var acao = "carregar os produtos parados";
+        return cliente.rpc("vendas_parados", { p_mes: mes, p_limite: limite || 60 }).then(resultado(acao), falhaRede(acao));
+      },
       resumoProdutos: function () {
         var acao = "carregar o cadastro de produtos";
         return Promise.all([
@@ -382,6 +427,7 @@
   function criarDemo() {
     var EMAIL = "demonstracao@veneza";
     var produtosDemo = {};
+    var vendasDemo = {};
     function ler(nome) {
       try { return JSON.parse(localStorage.getItem("veneza.demo." + nome)) || []; } catch (e) { return []; }
     }
@@ -613,6 +659,24 @@
           return partes.every(function (x) { return p.descricao.toUpperCase().indexOf(x) >= 0; });
         });
         return Promise.resolve(l.slice(0, 60));
+      },
+      importarVendas: function (mes, lista, progresso) {
+        vendasDemo[mes] = lista.map(function (v) { return filtrarCampos(v, CAMPOS_VENDA); });
+        if (progresso) progresso(lista.length, lista.length);
+        return Promise.resolve({ gravados: lista.length });
+      },
+      listarVendas: function (mes) { return Promise.resolve((vendasDemo[mes] || []).slice()); },
+      mesesVendas: function () { return Promise.resolve(Object.keys(vendasDemo).sort().reverse()); },
+      paradosVendas: function (mes, limite) {
+        var vendidos = {};
+        (vendasDemo[mes] || []).forEach(function (v) { vendidos[v.codigo] = true; });
+        var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; })
+          .filter(function (p) { return p.estoque > 0 && !vendidos[p.codigo]; })
+          .map(function (p) { return { codigo: p.codigo, descricao: p.descricao, unidade: p.unidade, estoque: p.estoque,
+            preco_centavos: p.preco_centavos, valor_centavos: Math.round(p.estoque * (p.preco_centavos || 0)) }; })
+          .sort(function (a, b) { return b.valor_centavos - a.valor_centavos; });
+        var soma = l.reduce(function (s, p) { return s + p.valor_centavos; }, 0);
+        return Promise.resolve(l.slice(0, limite || 60).map(function (p) { return Object.assign(p, { total: l.length, valor_total: soma }); }));
       },
       resumoProdutos: function () {
         var l = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; });

@@ -115,6 +115,7 @@
         <p class="nav-grupo">Gestão</p>
         <a href="#cartoes" data-modulo="cartoes"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span class="nav-rotulo">Cartões</span><span class="nav-badge" data-badge="cartoes" hidden></span></a>
         <a href="#produtos" data-modulo="produtos"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg><span class="nav-rotulo">Produtos</span><span class="nav-badge" data-badge="produtos" hidden></span></a>
+        <a href="#vendas" data-modulo="vendas"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-rotulo">Vendas do mês</span></a>
         <a href="#escuta" data-modulo="escuta"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="nav-rotulo">Veneza Escuta</span><span class="nav-badge" data-badge="escuta" hidden></span></a>
         <a href="#rh" data-modulo="rh"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.3c2 .8 3.5 2.8 3.5 5.7"/></svg><span class="nav-rotulo">Funcionários</span><span class="nav-badge" data-badge="rh" hidden></span></a>
         <p class="nav-grupo">Outros</p>
@@ -514,6 +515,7 @@
           <button type="button" class="envio-tipo" data-tipo="cielo" aria-pressed="false"><strong>Vendas da Cielo</strong><span>CSV do app da Cielo</span></button>
           <button type="button" class="envio-tipo" data-tipo="banco" aria-pressed="false"><strong>Extrato do banco</strong><span>CSV do Banco do Brasil</span></button>
           <button type="button" class="envio-tipo" data-tipo="produtos" aria-pressed="false"><strong>Produtos</strong><span>Excel do Diamante</span></button>
+          <button type="button" class="envio-tipo" data-tipo="vendas" aria-pressed="false"><strong>Vendas do mês</strong><span>Curva ABC do Diamante</span></button>
         </div>
         <p class="suave envio-passo" id="envio-passo2" hidden>2. Escolha o arquivo</p>
         <div class="bloco envio" data-envio="cupom" hidden>
@@ -561,6 +563,17 @@
           </div>
           <div id="produtos-previa" hidden></div>
         </div>
+        <div class="bloco envio" data-envio="vendas" hidden>
+          <h2>Vendas do mês (Diamante)</h2>
+          <p class="suave mini">No Diamante, abra a <strong>Curva ABC de Produtos</strong>, escolha o mês inteiro (do dia 1 ao último dia)
+            e exporte em <strong>Excel (.xlsx)</strong>. O arquivo é lido neste aparelho: vão para o banco, por produto, a quantidade,
+            o valor vendido, o lucro, a curva (A, B, C) e o estoque. Enviar o mesmo mês de novo substitui os números do mês.</p>
+          <div class="acoes">
+            <label class="botao primario" for="vendas-arquivo" id="vendas-importar" role="button" tabindex="0">Escolher Curva ABC (.xlsx)</label>
+            <input type="file" id="vendas-arquivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          </div>
+          <div id="vendas-previa" hidden></div>
+        </div>
         <p class="suave mini">Máquinas, troca de máquina e a pasta do Google Drive ficam em <a href="#configuracoes">Configurações</a>.</p>
       </section>
 
@@ -572,6 +585,14 @@
           <p class="suave mini" id="produtos-busca-info"></p>
           <div id="produtos-resultado"></div>
         </div>
+      </section>
+
+      <!-- ========================= VENDAS DO MÊS ========================= -->
+      <section id="aba-vendas" class="aba" hidden>
+        <div class="vendas-topo">
+          <label class="campo"><span>Mês</span><select id="vendas-mes"></select></label>
+        </div>
+        <div id="vendas-conteudo"><p class="vazio">Carregando…</p></div>
       </section>
 
       <!-- ========================= CONFIGURAÇÕES ========================= -->
@@ -1228,6 +1249,7 @@
   <script src="js/feriados.js"></script>
   <script src="js/recebiveis.js"></script>
   <script src="js/produtos.js"></script>
+  <script src="js/vendas.js"></script>
   <script src="js/db.js"></script>
   <script src="js/escuta-db.js"></script>
   <script src="js/escuta-admin.js"></script>
@@ -1244,6 +1266,7 @@
   <script src="js/visao.js"></script>
   <script src="js/foto-cupom.js"></script>
   <script src="js/avisos-tela.js"></script>
+  <script src="js/vendas-tela.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -49,6 +49,9 @@ sistema/
                       de tolerância), prazo em dias úteis, vendas sem pagamento, repasse no BB
   js/produtos.js    ← cadastro de produtos (puras + testes): abre o .xlsx do "Relatório de Produtos" do Diamante
                       no aparelho (zip + XML, sem biblioteca), corrige os acentos (CP850 lido como Windows-1252)
+  js/vendas.js      ← vendas do mês (puras + testes): lê a "Curva ABC de Produtos - Vendas" do Diamante (.xlsx, por
+                      Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
+  js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
   js/cartoes.js     ← área "Cartões": abas Conciliação (#cartoes) e Taxas (#cartoes-taxas)
   js/rh.js          ← RH (puras + testes): escala rotativa (com almoço), dia do funcionário (férias, suspensão),
                       resumo do mês, escala da semana para o WhatsApp
@@ -99,6 +102,7 @@ supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada us
                       (00:00 UTC = 21h do Piauí) que chama a função supabase/functions/avisos (verify_jwt = false;
                       chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
+supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função vendas_parados (com estoque e sem venda no mês)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -233,7 +237,12 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - **Cadastro de produtos** (dez/2026, 1ª etapa do ERP Veneza): Importar > "Cadastro de produtos (Diamante)" lê o
   Relatório de Produtos em .xlsx e grava em `produtos` (código, EAN, referência, descrição sem o prefixo "código - ",
   unidade, preço em centavos, estoque com a data/hora do relatório). Reimportar atualiza pelo código (upsert).
-  Sem custo nem seção nesse relatório. Próximas etapas: vendas do mês por produto, mapa da loja, gôndolas por foto.
+  Sem custo nem seção nesse relatório. Próximas etapas: mapa da loja, gôndolas por foto.
+- **Vendas do mês** (dez/2026, 2ª etapa): Enviar arquivo > "Vendas do mês" lê a Curva ABC de Produtos (mês inteiro) e grava em
+  `vendas_mensais` (reenviar o mês substitui). O "Lucro%" do Diamante é sobre a venda; 100% = sem custo cadastrado →
+  `lucro_centavos` null, fora da margem. Produto vendido em duas unidades (UN e KG) vem em duas linhas: soma numa só.
+  Tela #vendas (Gestão): Vendido, Lucro bruto, Curva A, Parados + listas Mais vendidos, Mais lucro, Margem baixa (<10%),
+  Sem custo e Parados (`vendas_parados`, pelo estoque do último cadastro de produtos).
 
 ### RH
 - Dados dos funcionários **só no banco** (nunca no código nem nos testes: nomes inventados). Ficha completa
@@ -322,6 +331,9 @@ psql -d teste -f supabase/cupons-drive.sql
 psql -d teste -f supabase/testes/cupons-drive.test.sql  # idem (cupons do Drive)
 psql -d teste -f supabase/rh.sql
 psql -d teste -f supabase/testes/rh.test.sql       # idem (RH)
+psql -d teste -f supabase/produtos.sql
+psql -d teste -f supabase/vendas.sql
+psql -d teste -f supabase/testes/vendas.test.sql   # idem (vendas do mês)
 ```
 
 ## Publicar
