@@ -256,7 +256,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - **Funcionários** (dez/2026, modelo A): abas Pessoas (#rh), Escala, Lançar (#rh-ocorrencias), Resumo do mês. Pessoas = um cartão
   por funcionário com como está hoje (`RHFolha.hojeDoFuncionario`); tocar abre o painel da pessoa (`RHFolha.resumoPessoa`: faltas,
   atestados, folgas no mês, banco de horas, férias, exame; "Lançar" já escolhe a pessoa; "Ficha completa"), Avisos do RH e "Mais"
-  (Banco de horas, Férias, Saúde, Custos). Na Escala, horários/turmas/sábado/banco ficam em "Ajustar a escala" (aberto se não há horário).
+  (Banco de horas, Férias, Saúde, Custos). Na Escala (modelo A + B): quadro pessoas × dias com cor por horário
+  (`RH.celulaEscala`), tocar no dia mostra as barras de quem está na loja e o horário descoberto (`RH.horasDoDia`); horários/turmas/
+  sábado/banco ficam em "Ajustar a escala" (aberto se não há horário).
 - **Troco depois**: se o troco não foi separado no fechamento, o cartão do caixa no início (Caixa) mostra "Separar o troco
   agora" até a próxima abertura (`Troco.separarDe`, mesma conta e mesma tela do fechamento).
 - **Avisos no celular** (dez/2026): às 21h, se houver pendência (`Avisos.lembrete`), notificação em todos os aparelhos

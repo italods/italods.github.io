@@ -1203,3 +1203,40 @@ details.ajustes { margin-top: 16px; }
 details.ajustes > summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 0 16px; background: var(--superficie); border: 1px dashed var(--borda-forte); border-radius: var(--raio); }
 details.ajustes[open] > summary { margin-bottom: 12px; }
+
+/* ---------- Escala: quadro da semana + horas do dia (dez/2026, modelo A + B) ---------- */
+.quadro-escala { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.quadro-escala th[scope="row"] { text-align: left; font-weight: 700; padding-right: 4px; white-space: nowrap; }
+.quadro-escala td { text-align: center; padding: 9px 2px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+.quadro-escala td.sel { box-shadow: inset 0 0 0 2px var(--texto); }
+.q-dia { width: 100%; min-height: 44px; padding: 4px 0; font: inherit; font-size: .75rem; color: var(--suave); background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.q-dia b { display: block; font-size: .95rem; color: var(--texto); }
+.q-dia i { font-style: normal; color: var(--aviso-texto); }
+.q-dia.hoje, .q-dia.hoje b { color: var(--primaria); }
+.q-dia.on { background: var(--texto); color: var(--superficie); }
+.q-dia.on b { color: var(--superficie); }
+.q-turno0 { background: var(--primaria-fraca); color: var(--primaria-fraca-texto); }
+.q-turno1 { background: var(--info-fundo); color: var(--info-texto); }
+.q-turno2 { background: var(--superficie-2); color: var(--texto); }
+.q-folga, .q-ausente { background: var(--aviso-fundo); color: var(--aviso-texto); }
+.q-falta { background: var(--falta-fundo); color: var(--falta); }
+.q-ferias, .q-fechado, .q-vazio { background: var(--superficie-2); color: var(--suave); font-weight: 600; }
+.q-legenda { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; font-size: .75rem; }
+.q-legenda span { padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+.esc-horas { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borda); }
+.esc-horas h3 { margin: 0 0 8px; }
+.h-linha { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.h-linha > span:first-child, .h-nome { width: 56px; flex: none; font-size: .8125rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-trilho { position: relative; flex: 1; height: 32px; background: var(--superficie-2); border-radius: 8px; }
+.h-trilho.sem-fundo { background: none; height: 16px; }
+.h-marcas .h-trilho span { position: absolute; transform: translateX(-50%); font-size: .6875rem; color: var(--suave); }
+.h-barra { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; display: flex; align-items: center; padding: 0 6px;
+  font-size: .75rem; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.h-fora { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 8px; font-size: .75rem; color: var(--suave); }
+.h-agora { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--falta); }
+@media (max-width: 480px) {
+  .quadro-escala { border-spacing: 2px; font-size: .75rem; }
+  .quadro-escala td { padding: 9px 0; font-size: .6875rem; letter-spacing: -.02em; }
+  .quadro-escala th[scope="row"] { max-width: 52px; overflow: hidden; text-overflow: ellipsis; }
+  .q-dia { font-size: .6875rem; }
+}

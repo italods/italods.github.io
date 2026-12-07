@@ -107,3 +107,23 @@ test("resumo do mês para o contador", () => {
   assert.match(txt, /Admitido em 11\/11\/2026/);
   assert.doesNotMatch(txt, /salário|R\$/i, "resumo não leva salário");
 });
+
+test("escala: célula do quadro e horas do dia (horário descoberto)", () => {
+  const R = require("../sistema/js/rh.js");
+  const trab = (e, s, ordem, extra) => Object.assign({ tipo: "trabalho", entrada: e, saida: s, horario: { ordem } }, extra || {});
+  assert.deepEqual(R.celulaEscala(trab("07:00", "13:00", 0)), { texto: "7–13", classe: "turno0" });
+  assert.deepEqual(R.celulaEscala(trab("13:30", "21:00", 1)), { texto: "13:30–21", classe: "turno1" });
+  assert.deepEqual(R.celulaEscala(trab("07:00", "12:00", 1, { funcaoSabado: "abertura" })), { texto: "7–12", classe: "turno0" });
+  assert.deepEqual(R.celulaEscala({ tipo: "folga_escala" }), { texto: "Folga", classe: "folga" });
+  assert.deepEqual(R.celulaEscala({ tipo: "ferias" }), { texto: "Férias", classe: "ferias" });
+  const h = R.horasDoDia([
+    { nome: "A", x: trab("07:00", "12:00", 0) },
+    { nome: "B", x: trab("13:00", "21:00", 1) },
+    { nome: "C", x: { tipo: "ferias" } }
+  ]);
+  assert.equal(h.de, 420);
+  assert.equal(h.ate, 1260);
+  assert.deepEqual(h.barras.map((b) => [b.nome, b.ini, b.fim]), [["A", 420, 720], ["B", 780, 1260], ["C", null, null]]);
+  assert.equal(h.barras[2].texto, "Férias");
+  assert.deepEqual(h.descobertos, [{ de: 720, ate: 780 }], "das 12h às 13h ninguém");
+});

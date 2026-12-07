@@ -347,7 +347,65 @@
     return l.join("\n");
   }
 
+  /* ---------- Quadro da semana e horas do dia (tela Escala) ---------- */
+
+  // "07:00" -> "7", "07:30" -> "7:30"
+  function horaQuadro(h) {
+    var p = String(h || "").split(":");
+    return String(+p[0]) + (+p[1] ? ":" + p[1] : "");
+  }
+
+  // Célula do quadro: { texto, classe } (classe: turno0, turno1, turno2, folga, falta, ausente, ferias, fechado, vazio)
+  function celulaEscala(x) {
+    switch (x.tipo) {
+      case "trabalho":
+        var ordem = x.horario ? Math.min(2, +x.horario.ordem || 0) : 0;
+        if (x.funcaoSabado === "abertura") ordem = 0;
+        if (x.funcaoSabado === "fechamento") ordem = 1;
+        return { texto: horaQuadro(x.entrada) + "–" + horaQuadro(x.saida), classe: "turno" + ordem };
+      case "folga": case "folga_escala": return { texto: "Folga", classe: "folga" };
+      case "falta": return { texto: "Falta", classe: "falta" };
+      case "atestado": return { texto: "Atest.", classe: "ausente" };
+      case "suspensao": return { texto: "Susp.", classe: "falta" };
+      case "ferias": return { texto: "Férias", classe: "ferias" };
+      case "feriado": return { texto: "Feriado", classe: "fechado" };
+      case "domingo": return { texto: "Fechado", classe: "fechado" };
+      case "fora": return { texto: "", classe: "vazio" };
+      default: return { texto: "—", classe: "vazio" };
+    }
+  }
+
+  /*
+   * Horas de um dia: dias = [{ nome, x (diaDoFuncionario) }] -> { de, ate (minutos), barras: [{ nome, ini, fim, texto, classe }],
+   * descobertos: [{ de, ate }] (trechos entre a 1ª entrada e a última saída sem ninguém) }
+   */
+  function horasDoDia(dias) {
+    var barras = [], de = 7 * 60, ate = 21 * 60;
+    dias.forEach(function (d) {
+      var c = celulaEscala(d.x);
+      if (d.x.tipo !== "trabalho") { barras.push({ nome: d.nome, ini: null, fim: null, texto: textoDia(d.x), classe: c.classe }); return; }
+      var ini = minutos(d.x.entrada), fim = ini + duracao(d.x.entrada, d.x.saida);
+      de = Math.min(de, ini); ate = Math.max(ate, fim);
+      barras.push({ nome: d.nome, ini: ini, fim: fim, texto: c.texto + "h", classe: c.classe });
+    });
+    var trab = barras.filter(function (b) { return b.ini != null; });
+    var descobertos = [];
+    if (trab.length) {
+      var a = Math.min.apply(null, trab.map(function (b) { return b.ini; })), z = Math.max.apply(null, trab.map(function (b) { return b.fim; }));
+      var buraco = null;
+      for (var m = a; m < z; m += 15) {
+        var alguem = trab.some(function (b) { return b.ini <= m && m < b.fim; });
+        if (!alguem && !buraco) buraco = { de: m, ate: m + 15 };
+        else if (!alguem) buraco.ate = m + 15;
+        else if (buraco) { descobertos.push(buraco); buraco = null; }
+      }
+      if (buraco) descobertos.push(buraco);
+    }
+    return { de: de, ate: ate, barras: barras, descobertos: descobertos };
+  }
+
   return {
+    horaQuadro: horaQuadro, celulaEscala: celulaEscala, horasDoDia: horasDoDia,
     DIAS: DIAS, DIAS_CURTOS: DIAS_CURTOS, MESES: MESES,
     diaDaSemana: diaDaSemana, segundaDaSemana: segundaDaSemana, semanasEntre: semanasEntre, diasDoMes: diasDoMes,
     lerHora: lerHora, duracao: duracao, minutosDoDia: minutosDoDia, minutosDaSemana: minutosDaSemana,

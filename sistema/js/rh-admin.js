@@ -16,7 +16,8 @@
     historico: [], exames: [], treinamentos: [], entregas: [], ref: "", cfg: RF.lerEncargos(""), cnpj: "", faltaSQL: false };
   var carregado = null;
   var fichaId = null;
-  var pessoaId = null;       // pessoa aberta na tela Funcionários
+  var pessoaId = null;
+  var diaEscala = null;      // dia aberto nas horas da Escala       // pessoa aberta na tela Funcionários
   var lancarPara = null;     // pessoa já escolhida ao abrir "Lançar"
   var semana = "";        // segunda-feira mostrada na escala
   var ocTipo = "folga";
@@ -322,6 +323,32 @@
       suspensao: "cor-falta", feriado: "suave", domingo: "suave", sem_escala: "suave" }[x.tipo] || "suave";
   }
 
+  // Barras das horas do dia escolhido (quem está na loja em cada hora)
+  function horasHtml(t, fs) {
+    var c = ctx(), k = RH.diaDaSemana(t);
+    var h = RH.horasDoDia(fs.map(function (f) { return { nome: primeiroNome(f.nome), x: RH.diaDoFuncionario(c, f, t) }; })
+      .filter(function (z) { return z.x.tipo !== "fora"; }));
+    var total = h.ate - h.de;
+    function pos(m) { return ((m - h.de) * 100 / total).toFixed(2) + "%"; }
+    var marcas = [];
+    for (var m = Math.ceil(h.de / 60) * 60; m <= h.ate; m += 180) marcas.push(m);
+    var agora = null;
+    if (t === hoje()) { var n = new Date(); agora = n.getHours() * 60 + n.getMinutes(); if (agora < h.de || agora > h.ate) agora = null; }
+    function hm(m) { return Math.floor(m / 60) + "h" + (m % 60 ? (m % 60 < 10 ? "0" : "") + (m % 60) : ""); }
+    return '<h3 class="mini">' + esc(RH.DIAS[k] + ", " + u.dataBR(t).slice(0, 5)) + ' <span class="suave">· quem está na loja</span></h3>' +
+      '<div class="h-linha h-marcas"><span></span><div class="h-trilho sem-fundo">' + marcas.map(function (m) {
+        return '<span style="left:' + pos(m) + '">' + (m / 60) + "h</span>";
+      }).join("") + "</div></div>" +
+      h.barras.map(function (b) {
+        return '<div class="h-linha"><span class="h-nome">' + esc(b.nome) + '</span><div class="h-trilho">' +
+          (b.ini != null ? '<div class="h-barra q-' + b.classe + '" style="left:' + pos(b.ini) + ";width:" + pos(h.de + (b.fim - b.ini)) + '">' + esc(b.texto) + "</div>"
+            : '<div class="h-fora">' + esc(b.texto) + "</div>") +
+          (agora != null ? '<div class="h-agora" style="left:' + pos(agora) + '"></div>' : "") + "</div></div>";
+      }).join("") +
+      (h.descobertos.length ? '<p class="msg-aviso mini">Sem ninguém na loja: ' + h.descobertos.map(function (x) { return hm(x.de) + " às " + hm(x.ate); }).join(", ") + ".</p>"
+        : '<p class="suave mini">Toque num dia do quadro para ver as horas dele.' + (agora != null ? " A linha vermelha é agora." : "") + "</p>");
+  }
+
   function desenharEscala() {
     if (!semana) semana = RH.segundaDaSemana(hoje());
     var aj = document.querySelector("#aba-rh-escala details.ajustes");
@@ -330,21 +357,29 @@
     $("esc-titulo").textContent = u.dataBR(semana).slice(0, 5) + " a " + u.dataBR(fim).slice(0, 5);
     var fs = ativos();
     var html = "";
-    if (!fs.length) html = '<p class="vazio">Cadastre os funcionários na aba Funcionários.</p>';
-    else if (!d.horarios.length) html = '<p class="vazio">Cadastre os horários (abaixo) para ver a escala.</p>';
+    if (!fs.length) html = '<p class="vazio">Cadastre os funcionários na aba Pessoas.</p>';
+    else if (!d.horarios.length) html = '<p class="vazio">Cadastre os horários em "Ajustar a escala" (abaixo) para ver a escala.</p>';
     else {
-      for (var i = 0; i < 6; i++) {
-        var t = window.Feriados.somarDias(semana, i);
+      var dias = [];
+      for (var i = 0; i < 6; i++) dias.push(window.Feriados.somarDias(semana, i));
+      if (!diaEscala || dias.indexOf(diaEscala) < 0) diaEscala = dias.indexOf(hoje()) >= 0 ? hoje() : dias[0];
+      var c = ctx();
+      html = '<div class="tabela-rolagem"><table class="quadro-escala"><thead><tr><th></th>' + dias.map(function (t, k) {
         var fer = RH.feriadoDoDia(t, d.feriados);
-        html += '<div class="esc-dia' + (t === hoje() ? " hoje" : "") + '"><p class="esc-dia-cab"><strong>' + RH.DIAS[i + 1] + " " + u.dataBR(t).slice(0, 5) + "</strong>" +
-          (fer ? ' <span class="etiqueta">' + esc(fer.nome) + (fer.facultativo ? " (facultativo)" : "") + "</span>" : "") + "</p><ul>" +
-          fs.map(function (f) {
-            var x = RH.diaDoFuncionario(ctx(), f, t);
-            if (x.tipo === "fora") return "";
-            return '<li><span>' + esc(primeiroNome(f.nome)) + (x.horario ? ' <small class="suave">' + esc(x.horario.nome) + "</small>" : "") +
-              '</span><span class="' + classeDia(x) + '">' + esc(RH.textoDia(x)) + "</span></li>";
-          }).join("") + "</ul></div>";
-      }
+        return '<th><button type="button" class="q-dia' + (t === diaEscala ? " on" : "") + (t === hoje() ? " hoje" : "") + '" data-dia-escala="' + t + '"' +
+          (fer ? ' title="' + esc(fer.nome) + '"' : "") + ">" + RH.DIAS_CURTOS[k + 1] + "<b>" + t.slice(8) + "</b>" + (fer ? "<i>•</i>" : "") + "</button></th>";
+      }).join("") + "</tr></thead><tbody>" + fs.map(function (f) {
+        return '<tr><th scope="row">' + esc(primeiroNome(f.nome)) + "</th>" + dias.map(function (t) {
+          var cel = RH.celulaEscala(RH.diaDoFuncionario(c, f, t));
+          return '<td class="q-' + cel.classe + (t === diaEscala ? " sel" : "") + '">' + esc(cel.texto) + "</td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>";
+      // legenda: horários cadastrados e situações
+      html += '<div class="q-legenda">' + ordenar(d.horarios).map(function (h) {
+        var dd = (h.dias || {})["1"] || {};
+        return '<span class="q-turno' + Math.min(2, +h.ordem || 0) + '">' + esc(h.nome) + (dd.entrada ? " " + esc(RH.horaQuadro(dd.entrada) + "–" + RH.horaQuadro(dd.saida)) : "") + "</span>";
+      }).join("") + '<span class="q-folga">Folga</span><span class="q-falta">Falta</span><span class="q-ferias">Férias</span></div>';
+      html += '<div class="esc-horas">' + horasHtml(diaEscala, fs) + "</div>";
     }
     $("esc-semana").innerHTML = html;
     // mês de um funcionário
@@ -892,6 +927,10 @@
       u.baixar("banco_de_horas_" + hoje() + ".csv", RF.csvBanco(ctx(), d.funcionarios.slice().sort(porNome)), "text/csv;charset=utf-8");
     });
     // escala
+    $("esc-semana").addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-dia-escala]");
+      if (b) { diaEscala = b.dataset.diaEscala; desenharEscala(); }
+    });
     $("esc-anterior").addEventListener("click", function () { semana = window.Feriados.somarDias(semana, -7); desenharEscala(); });
     $("esc-proxima").addEventListener("click", function () { semana = window.Feriados.somarDias(semana, 7); desenharEscala(); });
     $("esc-copiar").addEventListener("click", function () { u.copiar(RH.textoEscalaSemana(ctx(), ativos(), semana)); });
