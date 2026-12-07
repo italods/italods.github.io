@@ -139,7 +139,7 @@ supabase/functions/acesso-funcionario/ ← função (Deno, verify_jwt = false; c
 supabase/functions/copia/ ← cópia de segurança (Deno, verify_jwt = false): todas as tabelas do public (menos segredos_internos,
                       push_inscricoes, escuta_limites) em .json.gz, pela conexão direta (SUPABASE_DB_URL). Chamada pelo Apps Script
                       (x-cron, domingo 23h, guarda as 12 últimas em "Cópias do Sistema Veneza" no Drive) ou pelo Italo em
-                      Configurações > "Baixar uma cópia agora" (js/copia-tela.js). Resumo em configuracoes.copia_ultima
+                      Configurações > "Baixar uma cópia agora" (js/copia-tela.js). Script: supabase/apps-script/copia.gs (arquivo à parte no projeto dos cupons). Resumo em configuracoes.copia_ultima
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
