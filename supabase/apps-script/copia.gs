@@ -34,19 +34,82 @@ function copiaSenha() {
 }
 
 // Só mexe na pasta que ele mesmo criou
-// (permissão "drive.file" no appsscript.json)
+// (permissão "drive.file" no appsscript.json).
+// Usa a API do Drive direto, porque o DriveApp
+// exige acesso ao Drive inteiro.
+var DRIVE = "https://www.googleapis.com/drive/v3/files";
+
+function drive(metodo, url, corpo) {
+  var op = {
+    method: metodo,
+    headers: { Authorization: "Bearer " +
+      ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  };
+  if (corpo) {
+    op.contentType = "application/json";
+    op.payload = JSON.stringify(corpo);
+  }
+  var r = UrlFetchApp.fetch(url, op);
+  if (r.getResponseCode() >= 400) {
+    throw new Error("Drive (" +
+      r.getResponseCode() + "): " +
+      r.getContentText().slice(0, 200));
+  }
+  var t = r.getContentText();
+  return t ? JSON.parse(t) : {};
+}
+
 function copiaPasta() {
   var props =
     PropertiesService.getScriptProperties();
   var id = props.getProperty("pasta");
   if (id) {
     try {
-      return DriveApp.getFolderById(id);
+      var f = drive("get", DRIVE + "/" + id +
+        "?fields=id,trashed");
+      if (!f.trashed) return id;
     } catch (e) { /* apagada: cria outra */ }
   }
-  var p = DriveApp.createFolder(COPIA_PASTA);
-  props.setProperty("pasta", p.getId());
-  return p;
+  var nova = drive("post", DRIVE, {
+    name: COPIA_PASTA,
+    mimeType:
+      "application/vnd.google-apps.folder"
+  });
+  props.setProperty("pasta", nova.id);
+  return nova.id;
+}
+
+function enviarArquivo(pastaId, nome, blob) {
+  var fronteira = "copiaveneza" + Date.now();
+  var meta = JSON.stringify({
+    name: nome, parents: [pastaId] });
+  var inicio = "--" + fronteira + "\r\n" +
+    "Content-Type: application/json; " +
+    "charset=UTF-8\r\n\r\n" + meta +
+    "\r\n--" + fronteira + "\r\n" +
+    "Content-Type: application/gzip\r\n\r\n";
+  var fim = "\r\n--" + fronteira + "--";
+  var bytes = Utilities.newBlob(inicio)
+    .getBytes()
+    .concat(blob.getBytes())
+    .concat(Utilities.newBlob(fim).getBytes());
+  var r = UrlFetchApp.fetch(
+    "https://www.googleapis.com/upload/" +
+    "drive/v3/files?uploadType=multipart", {
+    method: "post",
+    contentType: "multipart/related; " +
+      "boundary=" + fronteira,
+    payload: bytes,
+    headers: { Authorization: "Bearer " +
+      ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  if (r.getResponseCode() >= 400) {
+    throw new Error("Drive (" +
+      r.getResponseCode() + "): " +
+      r.getContentText().slice(0, 200));
+  }
 }
 
 function instalarCopia() {
@@ -91,18 +154,18 @@ function fazerCopia() {
     "America/Fortaleza", "yyyy-MM-dd");
   var nome = "copia-sistema-veneza-" + dia +
     ".json.gz";
-  pasta.createFile(blob.setName(nome));
+  enviarArquivo(pasta, nome, blob);
   Logger.log("4. Guardada no Drive: " +
     COPIA_PASTA + "/" + nome);
-  var arqs = [];
-  var fs = pasta.getFiles();
-  while (fs.hasNext()) arqs.push(fs.next());
-  arqs.sort(function (a, b) {
-    return b.getDateCreated() -
-      a.getDateCreated();
-  });
-  for (var k = COPIA_GUARDAR;
-       k < arqs.length; k++) {
-    arqs[k].setTrashed(true);
+  var lista = drive("get", DRIVE + "?q=" +
+    encodeURIComponent("'" + pasta +
+      "' in parents and trashed=false") +
+    "&orderBy=createdTime%20desc" +
+    "&fields=files(id)&pageSize=100");
+  var arqs = lista.files || [];
+  for (var n = COPIA_GUARDAR;
+       n < arqs.length; n++) {
+    drive("patch", DRIVE + "/" + arqs[n].id,
+      { trashed: true });
   }
 }
