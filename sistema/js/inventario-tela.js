@@ -8,7 +8,7 @@
   var I = window.Inventario, M = window.Mapa;
   var u = null;
   var estado = { vista: "lista", origem: "lugar", local: "G1-a", de: "", ate: "", limite: 30, responsavel: "", prazo: "", nome: "",
-    previa: null, marcados: {}, contagens: null, acessos: null, aberta: null, itens: null };
+    previa: null, marcados: {}, busca: null, termo: "", contagens: null, acessos: null, aberta: null, itens: null };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return u.escapar(s); }
@@ -57,13 +57,15 @@
         '<label class="campo"><span>Até o módulo</span><input type="number" id="inv-ate" min="1" max="40" inputmode="numeric" value="' + esc(estado.ate) + '" placeholder="todos" /></label></div>';
     }
     var ativos = (estado.acessos || []).filter(function (a) { return a.ativo; });
-    html += '<div class="dupla"><label class="campo"><span>Quantos produtos</span><input type="number" id="inv-limite" min="1" max="500" inputmode="numeric" value="' + esc(estado.limite) + '" /></label>' +
+    var escolher = estado.origem === "escolher";
+    if (escolher) html += telaEscolher();
+    html += '<div class="dupla">' + (escolher ? "" : '<label class="campo"><span>Quantos produtos</span><input type="number" id="inv-limite" min="1" max="500" inputmode="numeric" value="' + esc(estado.limite) + '" /></label>') +
       '<label class="campo"><span>Para quem</span><select id="inv-resp"' + (ativos.length ? "" : " disabled") + ">" + (ativos.length ? ativos.map(function (a) {
         return '<option value="' + esc(a.email) + '"' + (a.email === estado.responsavel ? " selected" : "") + ">" + esc(a.nome) + "</option>";
       }).join("") : "<option>Ninguém cadastrado</option>") + "</select></label></div>" +
       '<label class="campo"><span>Até quando (opcional)</span><input type="datetime-local" id="inv-prazo" value="' + esc(estado.prazo) + '" /></label>';
     if (!ativos.length && estado.acessos) html += '<div class="resultado aviso"><p class="mini">Dê acesso a alguém primeiro: Funcionários &gt; toque na pessoa &gt; Acesso ao inventário.</p></div>';
-    html += '<div class="acoes"><button type="button" class="botao" data-acao="previa">Ver os produtos</button></div>';
+    if (!escolher) html += '<div class="acoes"><button type="button" class="botao" data-acao="previa">Ver os produtos</button></div>';
     if (estado.previa) html += telaPrevia(ativos.length);
     html += "</div>";
 
@@ -91,14 +93,56 @@
     return html;
   }
 
+  // "Eu escolho os produtos": busca por nome/código ou bipe (leitor Bluetooth digita e dá Enter) e cada um entra na lista
+  function telaEscolher() {
+    var html = '<form class="inv-busca" data-busca="1"><label class="campo"><span>Buscar ou bipar o produto</span><input type="search" id="inv-busca" ' +
+      'autocomplete="off" enterkeyhint="search" placeholder="nome, código ou código de barras" value="' + esc(estado.termo) + '" /></label>' +
+      '<button type="submit" class="botao">Buscar</button></form>';
+    var b = estado.busca;
+    if (b && !b.length) html += '<p class="suave mini">Nada encontrado com "' + esc(estado.termo) + '".</p>';
+    if (b && b.length) {
+      html += '<ul class="produtos-lista">' + b.map(function (x) {
+        var ja = !!estado.marcados[x.codigo];
+        return '<li><div class="produto-nome">' + esc(x.descricao) + '</div><div class="produto-preco"><button type="button" class="botao' + (ja ? " fantasma" : "") +
+          '" data-por="' + x.codigo + '"' + (ja ? " disabled" : "") + ">" + (ja ? "Na lista" : "Pôr na lista") + '</button></div><div class="produto-info suave">cód. ' +
+          x.codigo + (x.estoque != null ? " · estoque " + numeroBR(x.estoque) : "") + "</div></li>";
+      }).join("") + "</ul>";
+    }
+    return html;
+  }
+
+  function buscar() {
+    var t = ($("inv-busca") && $("inv-busca").value || "").trim();
+    lerFormulario(); estado.termo = t;
+    if (!t) return;
+    u.db.buscarProdutos(t, 12).then(function (l) {
+      l = l || [];
+      // bipou (só números) e achou um só: já põe na lista e limpa o campo para o próximo
+      if (/^\d{6,}$/.test(t) && l.length === 1) { por(l[0]); estado.busca = null; estado.termo = ""; u.toast(l[0].descricao + " na lista."); }
+      else estado.busca = l;
+      desenhar();
+      var c = $("inv-busca"); if (c) c.focus();
+    }, function (e) { u.mostrarErro(e); });
+  }
+
+  function por(x) {
+    if (!estado.previa) estado.previa = [];
+    if (!estado.marcados[x.codigo]) {
+      if (!estado.previa.some(function (y) { return y.codigo === x.codigo; })) estado.previa.unshift(x);
+      estado.marcados[x.codigo] = true;
+    }
+    if (!estado.nome) estado.nome = I.nomeSugerido("escolher");
+  }
+
   function telaPrevia(temResp) {
     var l = estado.previa, n = Object.keys(estado.marcados).length;
+    if (!l.length && estado.origem === "escolher") return '<p class="suave mini">Busque ou bipe os produtos acima e toque em "Pôr na lista".</p>';
     if (!l.length) return '<p class="suave mini">Nenhum produto encontrado com essa escolha.' + (estado.origem === "lugar" ? " Ligue produtos a esse lugar no Mapa da loja primeiro." : "") + "</p>";
     return '<label class="campo"><span>Nome da contagem</span><input type="text" id="inv-nome" maxlength="80" value="' + esc(estado.nome) + '" /></label>' +
-      '<p class="suave mini">' + numeroBR(l.length) + " produtos encontrados. Desmarque os que não quer contar agora.</p>" +
+      '<p class="suave mini">' + (estado.origem === "escolher" ? numeroBR(l.length) + " na lista. Desmarque para tirar." : numeroBR(l.length) + " produtos encontrados. Desmarque os que não quer contar agora.") + "</p>" +
       '<ul class="produtos-lista inv-previa">' + l.map(function (x) {
         return '<li><label class="marcar"><input type="checkbox" data-marca="' + x.codigo + '"' + (estado.marcados[x.codigo] ? " checked" : "") + " /> <span>" + esc(x.descricao) +
-          '<span class="produto-info suave">' + esc(I.lugarTexto(x.local, x.modulo, x.prateleira)) + (x.estoque != null ? " · estoque " + numeroBR(x.estoque) : "") + "</span></span></label></li>";
+          '<span class="produto-info suave">' + esc(x.local || estado.origem !== "escolher" ? I.lugarTexto(x.local, x.modulo, x.prateleira) : "cód. " + x.codigo) + (x.estoque != null ? " · estoque " + numeroBR(x.estoque) : "") + "</span></span></label></li>";
       }).join("") + "</ul>" +
       '<div class="acoes"><button type="button" class="botao primario" data-acao="criar"' + (n && temResp ? "" : " disabled") + ">Mandar " + numeroBR(n) + " para " +
       esc(nomePessoa(estado.responsavel) || "…") + "</button></div>";
@@ -133,7 +177,7 @@
     u.ocupado(botao, true, "Mandando…");
     return u.db.inventarioCriar(c).then(function () {
       u.toast("Contagem mandada para " + nomePessoa(c.responsavel) + ".");
-      estado.previa = null; estado.marcados = {};
+      estado.previa = estado.origem === "escolher" ? [] : null; estado.marcados = {}; estado.busca = null; estado.termo = ""; estado.nome = "";
       mostrar();
     }, function (e) { u.mostrarErro(erroTabela(e)); u.ocupado(botao, false); });
   }
@@ -203,7 +247,8 @@
     var b = ev.target.closest("button, [data-abrir]");
     if (!b) return;
     var d = b.dataset;
-    if (d.origem) { lerFormulario(); estado.origem = d.origem; estado.previa = null; desenhar(); return; }
+    if (d.origem) { lerFormulario(); estado.origem = d.origem; estado.previa = d.origem === "escolher" ? [] : null; estado.marcados = {}; estado.busca = null; estado.termo = ""; estado.nome = ""; desenhar(); return; }
+    if (d.por) { var x = (estado.busca || []).filter(function (y) { return String(y.codigo) === d.por; })[0]; if (x) { por(x); desenhar(); } return; }
     if (d.acao === "previa") { previa(b); return; }
     if (d.acao === "criar") { criar(b); return; }
     if (d.abrir) { abrir(d.abrir); return; }
@@ -246,6 +291,9 @@
         }
         if (ev.target.id === "inv-resp") { estado.responsavel = ev.target.value; var bb = el.querySelector('[data-acao="criar"]'); if (bb) bb.textContent = bb.textContent.replace(/para .*$/, "para " + nomePessoa(estado.responsavel)); }
         if (ev.target.id === "inv-local") { estado.local = ev.target.value; estado.previa = null; lerFormulario(); desenhar(); }
+      });
+      el.addEventListener("submit", function (ev) {
+        if (ev.target.dataset && ev.target.dataset.busca) { ev.preventDefault(); buscar(); }
       });
       el.addEventListener("keydown", function (ev) {
         var r = ev.target.closest && ev.target.closest("[data-abrir]");

@@ -31,6 +31,7 @@ test("lugar, progresso, nome sugerido e arquivo de ajuste", () => {
   assert.equal(I.lugarTexto(null), "sem lugar no mapa");
   assert.deepEqual(I.progresso([{ contado: 1 }, { nao_achou: true }, { contado: null }, {}]), { total: 4, contados: 2, pct: 50 });
   assert.equal(I.nomeSugerido("lugar", "G1-a", 1, 4, M), "G1 · lado da parede · M1–4");
+  assert.equal(I.nomeSugerido("escolher"), "Produtos escolhidos");
   assert.equal(I.nomeSugerido("negativo"), "Estoque negativo");
   assert.equal(I.txtAjuste([{ codigo: 7, contado: 2.5, produtos: { ean: "789000" } }, { codigo: 8, contado: 3 }, { codigo: 9, nao_achou: true }]),
     "789000;2,5\r\n8;3\r\n");

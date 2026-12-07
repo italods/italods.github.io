@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function (Mapa) {
   "use strict";
 
-  var ORIGENS = { lugar: "Um lugar do mapa", curva_a: "Curva A (mais vendidos)", negativo: "Estoque negativo", sem_contar: "Sem contar há 30 dias" };
+  var ORIGENS = { escolher: "Eu escolho os produtos", lugar: "Um lugar do mapa", curva_a: "Curva A (mais vendidos)", negativo: "Estoque negativo", sem_contar: "Sem contar há 30 dias" };
 
   function arred(n) { return Math.round(n * 1000) / 1000; }
 
@@ -69,7 +69,7 @@
       if (de || ate) n += " · M" + (de || 1) + (ate && ate !== de ? "–" + ate : "");
       return n;
     }
-    return { curva_a: "Curva A", negativo: "Estoque negativo", sem_contar: "Sem contar há 30 dias" }[origem] || "Contagem";
+    return { escolher: "Produtos escolhidos", curva_a: "Curva A", negativo: "Estoque negativo", sem_contar: "Sem contar há 30 dias" }[origem] || "Contagem";
   }
 
   // Login do funcionário: usuário (definido em Funcionários) → e-mail interno do Supabase Auth

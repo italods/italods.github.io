@@ -324,7 +324,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   "Enviar para o sistema" (funciona sem internet). Código fora do cadastro: foto do produto (reduzida no aparelho) + quantidade →
   "Fora do cadastro (para lançar)"; "Já lancei" apaga a foto. Falta: o formato do TXT do Diamante (o Italo vai mandar o exemplo)
   e a ida do arquivo para uma pasta do Drive da loja pelo Apps Script (o Google Drive para computador leva ao PC).
-- **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem (lugar do mapa com módulos, curva A,
+- **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem ("Eu escolho os produtos" = busca/bipe e
+  "Pôr na lista", bipe com 1 resultado entra sozinho; lugar do mapa com módulos, curva A,
   estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque
   e o custo daquele momento (`inventario_criar`). O **funcionário** recebe usuário e senha em Funcionários > pessoa > "Acesso ao
   inventário" (o Italo define; login pela tela normal digitando só o usuário, `Inventario.loginParaEmail`) e
