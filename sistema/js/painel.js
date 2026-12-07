@@ -139,5 +139,62 @@
       .map(function (x) { delete x._i; return x; });
   }
 
-  return { somarDias: somarDias, diasEntre: diasEntre, diferencasPorDia: diferencasPorDia, indicadores: indicadores, atencao: atencao };
+  /* ---------- Início: números (vendido) e lista do que fazer ---------- */
+
+  // Vendido no último dia (até "hoje") que tem fechamento com cupom: soma das vendas de todas as formas
+  function vendidoNoDia(conferencias, hoje) {
+    var dias = {};
+    (conferencias || []).forEach(function (c) {
+      if (c.tipo === "fechamento" && c.cupom && c.cupom.formas && c.data <= hoje) (dias[c.data] = dias[c.data] || []).push(c);
+    });
+    var data = Object.keys(dias).sort().pop();
+    if (!data) return null;
+    var total = 0, caixas = {};
+    dias[data].forEach(function (c) {
+      caixas[c.caixa] = true;
+      Object.keys(c.cupom.formas).forEach(function (f) { total += (c.cupom.formas[f] || {}).vendas || 0; });
+    });
+    var semCupom = (conferencias || []).filter(function (c) { return c.data === data && C.ehPendente(c); }).length;
+    return { data: data, total: total, caixas: Object.keys(caixas).length, semCupom: semCupom };
+  }
+
+  // Texto do botão de cada item, pelo lugar para onde ele leva
+  function acaoDe(link) {
+    if (/^#caixa/.test(link)) return "Contar";
+    if (/^#importar/.test(link)) return "Enviar";
+    if (/^#conferir/.test(link)) return "Conferir";
+    if (/^#escuta/.test(link)) return "Ler";
+    if (/^#compras/.test(link)) return "Lista";
+    return "Ver";
+  }
+
+  /*
+   * Lista do que fazer: "agora" = o que é do caixa e dos arquivos do dia (erro ou aviso) e caixa aberto;
+   * "depois" = o resto (mensagens, RH, compras...). Cada item ganha "acao" (texto do botão).
+   */
+  function tarefas(itens) {
+    var r = { agora: [], depois: [] };
+    (itens || []).forEach(function (x) {
+      var dia = /^#(caixa|importar|conferir|historico)/.test(x.link || "");
+      var y = Object.assign({}, x, { acao: acaoDe(x.link || "") });
+      if (dia && (x.nivel !== "info" || /^#caixa/.test(x.link))) r.agora.push(y); else r.depois.push(y);
+    });
+    return r;
+  }
+
+  // Feito hoje: fechamentos do dia (com a diferença, ou "falta o cupom")
+  function feitosHoje(conferencias, caixas, hoje) {
+    return (conferencias || []).filter(function (c) { return c.data === hoje && c.tipo === "fechamento"; })
+      .sort(function (a, b) { return String(a.hora).localeCompare(String(b.hora)); })
+      .map(function (c) {
+        var nome = nomeCaixa(caixas, c.caixa), d = c.diferenca_centavos, t;
+        if (C.ehPendente(c)) t = nome + " fechado: falta o cupom";
+        else if (d == null) t = nome + " fechado";
+        else t = nome + " fechado: " + (d === 0 ? "bateu" : (d < 0 ? "falta de " : "sobra de ") + C.formatarBRL(Math.abs(d)));
+        return { titulo: t, detalhe: C.horaCurta(c.hora) + (c.operador ? " · " + c.operador : ""), pendente: C.ehPendente(c) };
+      });
+  }
+
+  return { somarDias: somarDias, diasEntre: diasEntre, diferencasPorDia: diferencasPorDia, indicadores: indicadores, atencao: atencao,
+    vendidoNoDia: vendidoNoDia, tarefas: tarefas, acaoDe: acaoDe, feitosHoje: feitosHoje };
 });

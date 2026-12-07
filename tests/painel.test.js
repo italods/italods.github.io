@@ -83,3 +83,29 @@ test("atenção: avisos do RH entram na lista, por nível", () => {
       { nivel: "erro", icone: "pessoas", titulo: "Férias vencidas", detalhe: "y", link: "#rh-ferias" }] });
   assert.deepEqual(r.map((x) => x.titulo), ["Férias vencidas", "Exame"]);
 });
+
+test("início: vendido no último dia com cupom, lista do que fazer e feito hoje", () => {
+  const cup = (din, pix) => ({ formas: { dinheiro: { vendas: din, receb: 500 }, pix: { vendas: pix, receb: 0 } } });
+  const l = [
+    c("x1", "fechamento", "caixa1", "2027-01-14", "19:00", { cupom: cup(10000, 2000), diferenca_centavos: -50 }),
+    c("x2", "fechamento", "caixa2", "2027-01-14", "19:10", { pendente: true }),
+    c("x3", "fechamento", "caixa2", "2027-01-13", "19:10", { cupom: cup(99999, 0) }),
+    c("x4", "fechamento", "caixa1", HOJE, "20:00", { diferenca_centavos: 0, operador: "FULANO" }),
+    c("x5", "fechamento", "caixa2", HOJE, "20:05", { pendente: true })
+  ];
+  assert.deepEqual(P.vendidoNoDia(l, HOJE), { data: "2027-01-14", total: 12000, caixas: 1, semCupom: 1 });
+  assert.equal(P.vendidoNoDia([], HOJE), null);
+  const t = P.tarefas([
+    { nivel: "erro", link: "#conferir", titulo: "falta" },
+    { nivel: "info", link: "#caixa", titulo: "aberto" },
+    { nivel: "aviso", link: "#importar", titulo: "cielo" },
+    { nivel: "info", link: "#escuta-mensagens", titulo: "msg" },
+    { nivel: "aviso", link: "#rh-ferias", titulo: "férias" },
+    { nivel: "aviso", link: "#compras", titulo: "comprar" }
+  ]);
+  assert.deepEqual(t.agora.map((x) => x.titulo + ":" + x.acao), ["falta:Conferir", "aberto:Contar", "cielo:Enviar"]);
+  assert.deepEqual(t.depois.map((x) => x.titulo + ":" + x.acao), ["msg:Ler", "férias:Ver", "comprar:Lista"]);
+  const f = P.feitosHoje(l, CAIXAS, HOJE);
+  assert.deepEqual(f.map((x) => x.titulo), ["Caixa 1 fechado: bateu", "Caixa 2 fechado: falta o cupom"]);
+  assert.equal(f[0].detalhe, "20:00 · FULANO");
+});

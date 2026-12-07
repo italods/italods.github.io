@@ -1986,7 +1986,7 @@
     });
     window.RHAdmin.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar,
-      dataBR: C.dataBR, hojeISO: hojeISO, dinheiroCampo: dinheiroCampo, definirAlternador: definirAlternador,
+      dataBR: C.dataBR, hojeISO: hojeISO, diaDaSemana: diaDaSemana, dinheiroCampo: dinheiroCampo, definirAlternador: definirAlternador,
       copiar: copiar, pdfTexto: pdfTexto, brl: brl, baixar: baixar, empresa: CFG.EMPRESA || {},
       jspdf: function () { return carregarScript(LIBS.jspdf).then(function () { return window.jspdf; }); }
     });

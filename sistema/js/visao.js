@@ -18,6 +18,7 @@
     mensagem: '<path d="M4 5h16v11H9l-5 4z"/>',
     pessoas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/>',
     ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    carrinho: '<path d="M3 4h2.5l2.2 11h10.8l2-8H6.3"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
     seta: '<path d="m9 5 7 7-7 7"/>'
   };
   function icone(n) { return '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[n] || "") + "</svg>"; }
@@ -43,10 +44,11 @@
       seguro(Promise.all(rhNomes.map(function (n) { return u.db.listarRH(n); }).concat(rhNovas.map(function (n) { return seguro(u.db.listarRH(n), []); }),
         [u.db.obterConfiguracao("rh_semana_ref"), seguro(u.db.obterConfiguracao("rh_encargos"), ""),
           seguro(u.db.obterConfiguracao("rh_sabado"), ""), seguro(u.db.obterConfiguracao("rh_banco_escala_inicio"), "")])), null)
+      , seguro(carregarVendas(hoje), null)
     ]).then(function (r) {
       if (meu !== pedido) return;
       desenhar(hoje, { confs: r[0] || [], cielo: r[1], banco: r[2], maquinas: r[3] || [], trocas: r[4] || [],
-        escuta: r[5], rh: r[6] ? (function () {
+        escuta: r[5], vendas: r[7], rh: r[6] ? (function () {
           var o = {}, todas = rhNomes.concat(rhNovas);
           todas.forEach(function (n, i) { o[n] = r[6][i] || []; });
           o.ref = r[6][todas.length]; o.encargos = r[6][todas.length + 1];
@@ -60,6 +62,21 @@
     });
   }
   function $(id) { return document.getElementById(id); }
+
+  // Vendas do último mês enviado e a lista de compras da curva A (para os números e a lista do Início)
+  function carregarVendas(hoje) {
+    return u.db.mesesVendas().then(function (meses) {
+      if (!meses.length) return null;
+      var mes = meses[0];
+      return u.db.listarVendas(mes).then(function (itens) {
+        var a = itens.filter(function (v) { return v.classe === "A" && Number(v.quantidade) > 0; });
+        return u.db.estoqueDosProdutos(a.map(function (v) { return v.codigo; })).then(function (prods) {
+          var k = window.Compras.calcular({ mes: mes, vendas: a, produtos: prods, cobertura: 15, hoje: hoje });
+          return { mes: mes, resumo: window.Vendas.resumo(itens), acabando: k.acabando, zerados: k.zerados };
+        });
+      });
+    });
+  }
 
   function contarPorDia(lista) {
     if (!lista) return null;
@@ -106,31 +123,51 @@
       rhAvisos: rhAvisos }));
     var difs = P.diferencasPorDia(d.confs, P.somarDias(hoje, -13), hoje);
 
+    // Lista de compras (curva A) e aniversário de hoje entram na lista do que fazer
+    var extras = [];
+    if (d.vendas && (d.vendas.acabando.length || d.vendas.zerados.length)) {
+      var ac = d.vendas.acabando, ze = d.vendas.zerados, custo = window.Compras.custoTotal(ac.concat(ze)).centavos;
+      extras.push({ nivel: "aviso", icone: "carrinho", link: "#compras",
+        titulo: (ac.length ? ac.length + (ac.length === 1 ? " produto da curva A vai acabar" : " produtos da curva A vão acabar") : "") +
+          (ac.length && ze.length ? " e " : "") + (ze.length ? ze.length + (ze.length === 1 ? " acabou" : " acabaram") : ""),
+        detalhe: "Para 15 dias" + (custo ? ": custo estimado " + brl(custo) : "") + "." });
+    }
+    aniversarios.filter(function (a) { return a.hoje; }).forEach(function (a) {
+      extras.push({ nivel: "info", icone: "pessoas", link: "#rh", titulo: "Aniversário de " + a.nome + " hoje", detalhe: "Dê os parabéns." });
+    });
+    var tarefas = P.tarefas(itensAtencao.concat(extras));
+    var feitos = P.feitosHoje(d.confs, u.caixas, hoje);
+    var vend = P.vendidoNoDia(d.confs, hoje), v = d.vendas;
+
     var html = '<div class="kpis">' +
-      kpi("Caixas hoje", ind.caixas.fechados + " de " + ind.caixas.total + " fechados",
-        ind.caixas.abertos ? ind.caixas.abertos + (ind.caixas.abertos === 1 ? " aberto agora" : " abertos agora") : "Nenhum aberto agora", "#caixa") +
+      (vend ? kpi("Vendido · " + u.dataBR(vend.data).slice(0, 5), brlCurto(vend.total),
+        vend.caixas + (vend.caixas === 1 ? " caixa com cupom" : " caixas com cupom") + (vend.semCupom ? " · " + vend.semCupom + " sem cupom" : ""), "#conferir", "", vend.data)
+        : kpi("Vendido", "Sem dados", "Ainda não há fechamento com cupom", "#caixa")) +
       (ind.ultimoDia ? kpi("Dinheiro · " + u.dataBR(ind.ultimoDia.data).slice(0, 5), textoDif(ind.ultimoDia.diferenca),
         ind.ultimoDia.fechamentos + (ind.ultimoDia.fechamentos === 1 ? " fechamento" : " fechamentos") +
         (ind.ultimoDia.pendentes ? " · " + ind.ultimoDia.pendentes + " sem cupom" : ""), "#conferir", classeDif(ind.ultimoDia.diferenca), ind.ultimoDia.data)
         : kpi("Dinheiro", "Sem dados", "Ainda não há fechamento com cupom", "#caixa")) +
-      kpi("Mensagens novas", escutaNovas == null ? "—" : String(escutaNovas), "Veneza Escuta", "#escuta-mensagens") +
-      (ind.equipe ? kpi("Equipe hoje", ind.equipe.naEscala + " na escala",
-        [ind.equipe.ausentes ? ind.equipe.ausentes + (ind.equipe.ausentes === 1 ? " ausente" : " ausentes") : "",
-          ind.equipe.folgas ? ind.equipe.folgas + (ind.equipe.folgas === 1 ? " de folga" : " de folga") : "",
-          ind.equipe.ferias ? ind.equipe.ferias + " de férias" : ""].filter(Boolean).join(" · ") || "Ninguém ausente", "#rh-escala")
-        : kpi("Equipe hoje", "—", "Cadastre a equipe em RH", "#rh")) +
+      (v ? kpi("Vendido em " + window.Vendas.nomeMes(v.mes).split(" ")[0], brlCurto(v.resumo.vendido),
+        v.resumo.margem == null ? "sem custo cadastrado" : "lucro bruto de " + v.resumo.margem.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%", "#vendas")
+        : kpi("Vendas do mês", "Sem dados", "Envie a Curva ABC do Diamante", "#importar")) +
+      (v ? kpi("Vai acabar", String(v.acabando.length), "produtos da curva A · " + v.zerados.length + " já acabaram", "#compras", v.acabando.length ? "aviso" : "ok")
+        : kpi("Vai acabar", "—", "Precisa das vendas e do estoque", "#importar")) +
       "</div>";
 
+    var n = tarefas.agora.length;
     html += '<div class="visao-grade">' +
+      '<section class="bloco"><h2>O que fazer</h2><p class="muted small">' +
+      (n ? (n === 1 ? "1 coisa para agora" : n + " coisas para agora") : "Nada urgente agora") + "</p>" +
+      grupo("Agora", tarefas.agora) + grupo("Quando der", tarefas.depois) +
+      (!tarefas.agora.length && !tarefas.depois.length
+        ? '<div class="tudo-certo">' + icone("ok") + "<div><strong>Tudo em dia</strong><p class=\"muted small\">Nenhum caixa aberto de dias anteriores, nenhum cupom faltando e nenhuma diferença recente.</p></div></div>" : "") +
+      (feitos.length ? '<p class="tarefa-grupo">Feito hoje</p><ul class="atencao tarefas">' + feitos.map(function (f) {
+        return '<li><div class="atencao-item feito"><span class="atencao-icone nivel-ok">' + icone("ok") + "</span>" +
+          '<span class="atencao-texto"><strong>' + esc(f.titulo) + "</strong><span>" + esc(f.detalhe) + "</span></span></div></li>";
+      }).join("") + "</ul>" : "") +
+      "</section>" +
       '<section class="bloco"><h2>Diferença do dinheiro por dia</h2><p class="muted small">Últimos 14 dias · soma dos caixas (fechamentos com cupom)</p>' +
-      '<div class="grafico-caixa"></div>' + "</section>" +
-      '<section class="bloco"><h2>O que precisa de atenção</h2>' +
-      (itensAtencao.length ? '<ul class="atencao">' + itensAtencao.map(function (x, i) {
-        return '<li><a href="' + esc(x.link) + '" class="atencao-item" data-item="' + i + '"><span class="atencao-icone nivel-' + x.nivel + '">' + icone(x.icone) + "</span>" +
-          '<span class="atencao-texto"><strong>' + esc(x.titulo) + "</strong><span>" + esc(x.detalhe) + "</span></span>" + icone("seta") + "</a></li>";
-      }).join("") + "</ul>"
-        : '<div class="tudo-certo">' + icone("ok") + "<div><strong>Tudo em dia</strong><p class=\"muted small\">Nenhum caixa aberto de dias anteriores, nenhum cupom faltando e nenhuma diferença recente.</p></div></div>") +
-      "</section>" + blocoEquipe(equipe, aniversarios, hoje) + "</div>";
+      '<div class="grafico-caixa"></div>' + "</section>" + "</div>";
     var el = $("visao-conteudo");
     el.innerHTML = html;
     el.dataset.pronto = "1";
@@ -141,27 +178,6 @@
     marcar("caixa", itensAtencao.filter(function (x) { return /#(caixa|historico|importar|conferir)/.test(x.link) && x.nivel !== "info"; }).length);
     marcar("escuta", escutaNovas || 0);
     marcar("rh", (equipe ? equipe.faltas.length : 0) + rhAvisos.filter(function (x) { return x.nivel !== "info"; }).length);
-  }
-
-  // Equipe de hoje (quem não está na escala e por quê) e aniversariantes do mês
-  function blocoEquipe(e, aniv, hoje) {
-    if (!e) return "";
-    var fora = [];
-    function add(l, txt) { l.forEach(function (x) { fora.push({ nome: x.nome, txt: txt(x) }); }); }
-    add(e.faltas, function () { return "Faltou"; });
-    add(e.atestados, function () { return "Atestado"; });
-    add(e.suspensos || [], function () { return "Suspenso"; });
-    add(e.ferias || [], function () { return "Férias"; });
-    add(e.folgas, function (x) { return x.ocorrencia && x.ocorrencia.banco ? "Folga (banco de horas)" : "Folga"; });
-    var mes = RH.MESES[+hoje.slice(5, 7) - 1];
-    return '<section class="bloco visao-equipe"><h2>Equipe hoje</h2>' +
-      (fora.length ? "<ul>" + fora.map(function (x) { return "<li><span>" + esc(x.nome) + '</span><span class="suave">' + esc(x.txt) + "</span></li>"; }).join("") + "</ul>"
-        : '<p class="muted small">' + (e.trabalhando.length ? "Todo mundo na escala de hoje está trabalhando." : "Ninguém na escala hoje.") + "</p>") +
-      '<h2 style="margin-top:16px">Aniversariantes de ' + esc(mes) + "</h2>" +
-      (aniv.length ? "<ul>" + aniv.map(function (a) {
-        return "<li><span>" + esc(a.nome) + "</span>" + (a.hoje ? '<span class="etiqueta sit-resolvido">Hoje</span>' : '<span class="suave">dia ' + a.dia + "</span>") + "</li>";
-      }).join("") + "</ul>" : '<p class="muted small">Ninguém faz aniversário este mês. Preencha o nascimento na ficha para aparecer aqui.</p>') +
-      "</section>";
   }
 
   function marcar(modulo, n) {
@@ -179,6 +195,17 @@
     }
   }
 
+  function grupo(titulo, itens) {
+    if (!itens.length) return "";
+    return '<p class="tarefa-grupo">' + esc(titulo) + '</p><ul class="atencao tarefas">' + itens.map(function (x) {
+      return '<li><a href="' + esc(x.link) + '" class="atencao-item"' + (x.data ? ' data-ir-data="' + esc(x.data) + '"' : "") + '><span class="atencao-icone nivel-' + x.nivel + '">' + icone(x.icone) + "</span>" +
+        '<span class="atencao-texto"><strong>' + esc(x.titulo) + "</strong><span>" + esc(x.detalhe) + '</span></span><span class="tarefa-acao' +
+        (titulo === "Agora" ? " forte" : "") + '">' + esc(x.acao) + "</span></a></li>";
+    }).join("") + "</ul>";
+  }
+  function brlCurto(c) {
+    return c >= 10000000 ? "R$ " + (c / 100000).toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + " mil" : brl(c);
+  }
   function textoDif(v) { return v === 0 ? "Caixa bateu" : (v > 0 ? "Sobra de " : "Falta de ") + brl(Math.abs(v)); }
   function classeDif(v) { return v === 0 ? "ok" : v > 0 ? "aviso" : "erro"; }
   function kpi(rotulo, valor, sub, link, classe, data) {
@@ -210,9 +237,9 @@
   function iniciar(utilidades) {
     u = utilidades;
     $("visao-conteudo").addEventListener("click", function (ev) {
-      var a = ev.target.closest("[data-item], [data-ir-data]");
+      var a = ev.target.closest("[data-ir-data]");
       if (!a) return;
-      var data = a.dataset.irData || (itensAtencao[+a.dataset.item] || {}).data;
+      var data = a.dataset.irData;
       if (data && a.getAttribute("href") === "#conferir") { ev.preventDefault(); window.Conferir.irPara(data); }
     });
   }

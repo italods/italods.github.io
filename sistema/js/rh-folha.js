@@ -693,7 +693,52 @@
     return montarCSV(["Data", "Funcionário", "Horas", "Minutos", "Motivo"], l);
   }
 
+  /* ---------- Tela Funcionários: cartão de cada pessoa ---------- */
+
+  // "7h–13h" a partir de "07:00" e "13:00"
+  function horaCurta(h) {
+    var p = String(h || "").split(":"), hh = +p[0], mm = +p[1] || 0;
+    return hh + "h" + (mm ? (mm < 10 ? "0" : "") + mm : "");
+  }
+
+  // Como a pessoa está hoje: { texto, tipo: "trabalho" | "fora" | "ausente" }
+  function hojeDoFuncionario(ctx, f, hoje) {
+    var d = RH.diaDoFuncionario(ctx, f, hoje);
+    var nomes = { ferias: "De férias", folga: "Folga", atestado: "Atestado", falta: "Faltou", suspensao: "Suspenso",
+      domingo: "Loja fechada", feriado: "Feriado", folga_escala: "Não trabalha hoje", sem_escala: "Sem escala", fora: "Fora do contrato" };
+    if (d.tipo === "trabalho") return { texto: horaCurta(d.entrada) + "–" + horaCurta(d.saida) + (d.funcaoSabado ? " · " + d.funcaoSabado : ""), tipo: "trabalho" };
+    var ausente = { falta: 1, atestado: 1, suspensao: 1 }[d.tipo];
+    return { texto: nomes[d.tipo] || d.tipo, tipo: ausente ? "ausente" : "fora" };
+  }
+
+  // Resumo rápido da pessoa: faltas e atestados no mês, banco de horas, férias e exame
+  function resumoPessoa(ctx, f, hoje) {
+    var p = hoje.split("-"), r = RH.resumoFuncionario(ctx, f, +p[0], +p[1], []);
+    var banco = saldoBanco(ctx, f, hoje, ctx.cfg);
+    var aqs = periodosAquisitivos(f, ctx.ferias, ctx.ocorrencias, hoje);
+    var pend = aqs.filter(function (a) { return a.completo && a.saldo > 0; })[0];
+    var prox = (ctx.ferias || []).filter(function (x) { return x.funcionario === f.id && x.inicio > hoje; })
+      .sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; })[0];
+    var ferias;
+    if (prox) ferias = "Marcadas para " + dataBR(prox.inicio) + " (" + prox.dias + " dias)";
+    else if (pend && pend.situacao === "vencida") ferias = pend.saldo + " dias vencidos (pagos em dobro)";
+    else if (pend) ferias = pend.saldo + " dias: começar até " + dataBR(pend.limiteInicio);
+    else if (aqs.length) ferias = "Nada pendente";
+    else ferias = "Preencha a admissão na ficha";
+    var ex = situacaoExames([f], ctx.exames, hoje)[0];
+    var exame = !ex ? "—" : ex.situacao === "sem" ? "Não registrado" : (ex.situacao === "vencido" ? "Venceu em " : "Vence em ") + dataBR(ex.vence);
+    return { faltas: r.faltas.length, atestados: r.atestados.length, folgas: r.folgas.length, banco: banco.saldo,
+      ferias: ferias, feriasAlerta: !!pend && (pend.situacao === "vencida" || pend.situacao === "vencendo"),
+      exame: exame, exameAlerta: !!ex && (ex.situacao === "vencido" || ex.situacao === "vencendo") };
+  }
+
+  function iniciais(nome) {
+    var p = String(nome || "").trim().split(/\s+/);
+    return ((p[0] || "").charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : (p[0] || "").charAt(1))).toUpperCase();
+  }
+
   return {
+    hojeDoFuncionario: hojeDoFuncionario, resumoPessoa: resumoPessoa, iniciais: iniciais, horaCurta: horaCurta,
     PASSOS_DESLIGAMENTO: PASSOS_DESLIGAMENTO, TIPOS_DESLIGAMENTO: TIPOS_DESLIGAMENTO, TIPOS_EXAME: TIPOS_EXAME, NOMES_OC: NOMES_OC,
     pct: pct, somarMeses: somarMeses, diasEntre: diasEntre, cpfValido: cpfValido, formatarCPF: formatarCPF, soNumeros: soNumeros,
     lerEncargos: lerEncargos, remuneracao: remuneracao, avos13: avos13, diasPorFaltas: diasPorFaltas,

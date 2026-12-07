@@ -267,3 +267,23 @@ test("aviso de férias, ficha de EPI e leitura de horas", () => {
   assert.doesNotMatch(epi, /Luva/);
   assert.deepEqual(["1:30", "1h30", "2h", "2", "1,5", "0:45", "1:75", "abc", ""].map(RF.lerHoras), [90, 90, 120, 120, 90, 45, null, null, null]);
 });
+
+test("tela Funcionários: como está hoje e resumo da pessoa", () => {
+  const f = Object.assign({}, bia, { turma: "t1" });
+  const ctx = { turmas, horarios: [manha], ref: "2026-11-02", feriados: [], banco: [], exames: [],
+    ocorrencias: [{ id: "o1", funcionario: "f1", tipo: "falta", data: "2026-11-11" }, { id: "o2", funcionario: "f1", tipo: "folga", data: "2026-11-12" }],
+    ferias: [{ id: "v", funcionario: "f1", aquisitivo_inicio: "2025-03-10", inicio: "2026-11-23", dias: 10 }] };
+  assert.deepEqual(RF.hojeDoFuncionario(ctx, f, "2026-11-10"), { texto: "7h–14h", tipo: "trabalho" });
+  assert.deepEqual(RF.hojeDoFuncionario(ctx, f, "2026-11-11"), { texto: "Faltou", tipo: "ausente" });
+  assert.deepEqual(RF.hojeDoFuncionario(ctx, f, "2026-11-12"), { texto: "Folga", tipo: "fora" });
+  assert.deepEqual(RF.hojeDoFuncionario(ctx, f, "2026-11-15"), { texto: "Loja fechada", tipo: "fora" });
+  const r = RF.resumoPessoa(ctx, f, "2026-11-20");
+  assert.equal(r.faltas, 1);
+  assert.equal(r.folgas, 1);
+  assert.equal(r.banco, 0);
+  assert.equal(r.ferias, "Marcadas para 23/11/2026 (10 dias)");
+  assert.equal(r.exame, "Não registrado");
+  assert.equal(RF.iniciais("Bia Inventada"), "BI");
+  assert.equal(RF.iniciais("Caio"), "CA");
+  assert.equal(RF.horaCurta("07:30"), "7h30");
+});

@@ -248,6 +248,15 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   "Enviar arquivo" (#importar): primeiro escolhe o tipo (cupom, Cielo, extrato, produtos; lembra o último) e só aparece
   aquele bloco. Máquinas, troca de máquina, Drive e "Já importado" ficam em Configurações (#configuracoes).
   Produtos (#produtos): busca por nome (todas as palavras), código ou código de barras.
+- **Início** (dez/2026, mistura dos modelos A e B que o Italo escolheu): atalhos (Contar o caixa, Enviar arquivo, Conferir o dia,
+  Lista de compras); números: Vendido no último dia com cupom (`Painel.vendidoNoDia`), Dinheiro, Vendido no mês (vendas_mensais) e
+  Vai acabar (curva A, `Compras.calcular` com 15 dias); "O que fazer" = `Painel.atencao` + compras + aniversário, separado por
+  `Painel.tarefas` em Agora (caixa/arquivos do dia) e Quando der, cada linha com o botão que resolve; "Feito hoje"
+  (`Painel.feitosHoje`); gráfico da diferença por dia ao lado.
+- **Funcionários** (dez/2026, modelo A): abas Pessoas (#rh), Escala, Lançar (#rh-ocorrencias), Resumo do mês. Pessoas = um cartão
+  por funcionário com como está hoje (`RHFolha.hojeDoFuncionario`); tocar abre o painel da pessoa (`RHFolha.resumoPessoa`: faltas,
+  atestados, folgas no mês, banco de horas, férias, exame; "Lançar" já escolhe a pessoa; "Ficha completa"), Avisos do RH e "Mais"
+  (Banco de horas, Férias, Saúde, Custos). Na Escala, horários/turmas/sábado/banco ficam em "Ajustar a escala" (aberto se não há horário).
 - **Troco depois**: se o troco não foi separado no fechamento, o cartão do caixa no início (Caixa) mostra "Separar o troco
   agora" até a próxima abertura (`Troco.separarDe`, mesma conta e mesma tela do fechamento).
 - **Avisos no celular** (dez/2026): às 21h, se houver pendência (`Avisos.lembrete`), notificação em todos os aparelhos

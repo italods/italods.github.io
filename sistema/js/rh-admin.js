@@ -16,6 +16,8 @@
     historico: [], exames: [], treinamentos: [], entregas: [], ref: "", cfg: RF.lerEncargos(""), cnpj: "", faltaSQL: false };
   var carregado = null;
   var fichaId = null;
+  var pessoaId = null;       // pessoa aberta na tela Funcionários
+  var lancarPara = null;     // pessoa já escolhida ao abrir "Lançar"
   var semana = "";        // segunda-feira mostrada na escala
   var ocTipo = "folga";
 
@@ -102,25 +104,56 @@
     }).join("");
   }
 
-  function linhaFuncionario(f) {
-    var t = turma(f.turma);
-    var dia = RH.diaDoFuncionario(ctx(), f, hoje());
-    var hojeTxt = { ferias: "De férias", folga: "De folga", atestado: "Atestado", falta: "Faltou hoje", suspensao: "Suspenso" }[dia.tipo];
-    var sub = [f.funcao, t ? t.nome : "sem turma", f.admissao ? "desde " + u.dataBR(f.admissao) : ""].filter(Boolean).join(" · ");
-    return '<button type="button" class="registro" data-func="' + esc(f.id) + '">' +
-      '<span class="r-titulo">' + esc(f.nome) + "</span>" +
-      '<span class="r-total">' + (f.desligamento && f.desligamento < hoje() ? '<span class="etiqueta">Desligado</span>' :
-        f.desligamento ? '<span class="etiqueta sit-pendente">Sai em ' + esc(u.dataBR(f.desligamento).slice(0, 5)) + "</span>" :
-        hojeTxt ? '<span class="etiqueta">' + esc(hojeTxt) + "</span>" : "") + "</span>" +
-      '<span class="r-sub">' + esc(sub) + "</span><span></span></button>";
+  // Cartão de cada pessoa: como está hoje (horário, folga, férias, falta...)
+  function cartaoPessoa(f) {
+    var t = turma(f.turma), desligado = f.desligamento && f.desligamento < hoje();
+    var h = desligado ? { texto: "Desligado", tipo: "fora" } : RF.hojeDoFuncionario(ctx(), f, hoje());
+    if (!desligado && f.desligamento) h = { texto: "Sai em " + u.dataBR(f.desligamento).slice(0, 5), tipo: "ausente" };
+    var sub = [f.funcao, t ? t.nome : "sem turma"].filter(Boolean).join(" · ");
+    return '<button type="button" class="pessoa' + (pessoaId === f.id ? " aberta" : "") + '" data-func="' + esc(f.id) + '" aria-expanded="' + (pessoaId === f.id) + '">' +
+      '<span class="pessoa-av">' + esc(RF.iniciais(f.nome)) + "</span>" +
+      '<span class="pessoa-texto"><strong>' + esc(f.nome) + "</strong><span>" + esc(sub) + "</span></span>" +
+      '<span class="etiqueta pessoa-hoje ' + h.tipo + '">' + esc(h.texto) + "</span></button>";
   }
 
   function desenharFuncionarios() {
     var at = ativos();
     var desl = d.funcionarios.filter(function (f) { return at.indexOf(f) < 0; }).sort(porNome);
-    $("rh-lista").innerHTML = (at.length ? at.map(linhaFuncionario).join("") : '<p class="vazio">Nenhum funcionário cadastrado ainda.</p>') +
-      (desl.length ? '<details><summary>Desligados (' + desl.length + ")</summary>" + desl.map(linhaFuncionario).join("") + "</details>" : "");
+    $("rh-hoje").textContent = "Hoje, " + u.diaDaSemana(hoje()).toLowerCase() + ", " + u.dataBR(hoje()).slice(0, 5) +
+      (at.length ? " · toque numa pessoa para ver tudo dela" : "");
+    $("rh-lista").innerHTML = (at.length ? at.map(cartaoPessoa).join("") : '<p class="vazio">Nenhum funcionário cadastrado ainda.</p>') +
+      (desl.length ? '<details class="desligados"><summary>Desligados (' + desl.length + ")</summary>" + desl.map(cartaoPessoa).join("") + "</details>" : "");
+    // avisos do RH (férias, banco de horas, exames)
+    var av = at.length ? RF.avisos(ctx()) : [];
+    $("rh-avisos").hidden = !av.length;
+    $("rh-avisos").innerHTML = av.length ? "<h2>Avisos</h2>" + av.map(function (x) {
+      return '<a class="linha-info rh-aviso" href="' + esc(x.link) + '"><span><strong>' + esc(x.titulo) + '</strong><br><span class="suave mini">' +
+        esc(x.detalhe) + '</span></span><span class="etiqueta' + (x.nivel === "erro" ? " sit-falta" : x.nivel === "aviso" ? " sit-pendente" : "") + '">Ver</span></a>';
+    }).join("") : "";
+    desenharPessoa();
     if (fichaId === null) $("rh-ficha").hidden = true;
+  }
+
+  // Painel da pessoa tocada: atalhos e o resumo dela
+  function desenharPessoa() {
+    var el = $("rh-pessoa"), f = pessoaId ? funcionario(pessoaId) : null;
+    if (!f) { el.hidden = true; el.innerHTML = ""; return; }
+    var r = RF.resumoPessoa(ctx(), f, hoje());
+    var banco = (r.banco > 0 ? "+" : r.banco < 0 ? "−" : "") + RH.horas(Math.abs(r.banco));
+    function linha(rot, val, alerta, link) {
+      return '<a class="linha-info" href="' + link + '"><span>' + esc(rot) + '</span><strong' + (alerta ? ' class="cor-falta"' : "") + ">" + esc(val) + "</strong></a>";
+    }
+    el.hidden = false;
+    el.innerHTML = '<div class="pessoa-topo"><h2>' + esc(f.nome) + '</h2><button type="button" class="botao fantasma pequeno" data-fechar-pessoa aria-label="Fechar">×</button></div>' +
+      '<div class="pessoa-atalhos">' +
+      '<button type="button" class="botao primario" data-lancar="' + esc(f.id) + '">Lançar falta, folga…</button>' +
+      '<button type="button" class="botao" data-ficha="' + esc(f.id) + '">Ficha completa</button></div>' +
+      linha("Faltas neste mês", String(r.faltas), r.faltas > 0, "#rh-resumo") +
+      linha("Atestados neste mês", String(r.atestados), false, "#rh-resumo") +
+      linha("Folgas neste mês", String(r.folgas), false, "#rh-resumo") +
+      linha("Banco de horas", banco, false, "#rh-banco") +
+      linha("Férias", r.ferias, r.feriasAlerta, "#rh-ferias") +
+      linha("Exame (ASO)", r.exame, r.exameAlerta, "#rh-saude");
   }
 
   var CAMPOS_TEXTO = [["rh-nome", "nome"], ["rh-funcao", "funcao"], ["rh-telefone", "telefone"], ["rh-observacao", "observacao"],
@@ -291,6 +324,8 @@
 
   function desenharEscala() {
     if (!semana) semana = RH.segundaDaSemana(hoje());
+    var aj = document.querySelector("#aba-rh-escala details.ajustes");
+    if (aj && !d.horarios.length) aj.open = true;
     var fim = window.Feriados.somarDias(semana, 5);
     $("esc-titulo").textContent = u.dataBR(semana).slice(0, 5) + " a " + u.dataBR(fim).slice(0, 5);
     var fs = ativos();
@@ -628,7 +663,8 @@
   /* ============================ Ocorrências ============================ */
 
   function desenharOcorrencias() {
-    var sel = $("oc-func"), atual = sel.value;
+    var sel = $("oc-func"), atual = lancarPara || sel.value;
+    lancarPara = null;
     sel.innerHTML = opcoesFuncionarios(ativos(), atual);
     if (!$("oc-data").value) $("oc-data").value = hoje();
     if (!$("oc-mes").value) $("oc-mes").value = mesAtual();
@@ -826,7 +862,17 @@
     });
     $("rh-lista").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-func]");
-      if (b) abrirFicha(funcionario(b.dataset.func));
+      if (!b) return;
+      pessoaId = pessoaId === b.dataset.func ? null : b.dataset.func;
+      desenharFuncionarios();
+      if (pessoaId) $("rh-pessoa").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    $("rh-pessoa").addEventListener("click", function (ev) {
+      var t = ev.target.closest("[data-fechar-pessoa], [data-lancar], [data-ficha]");
+      if (!t) return;
+      if (t.hasAttribute("data-fechar-pessoa")) { pessoaId = null; desenharFuncionarios(); }
+      else if (t.dataset.lancar) { lancarPara = t.dataset.lancar; location.hash = "#rh-ocorrencias"; }
+      else if (t.dataset.ficha) { abrirFicha(funcionario(t.dataset.ficha)); $("rh-ficha").scrollIntoView({ behavior: "smooth" }); }
     });
     $("rh-holerites").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-apagar-holerite]");
