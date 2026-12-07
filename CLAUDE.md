@@ -59,6 +59,8 @@ sistema/
   js/inventario.js  ← inventário rotativo (puras + testes): resultado (bateu, diferente em unidades e R$ pelo custo estimado ou
                       preço, não achou, falta contar), lugar no mapa em texto, progresso, arquivo de ajuste (provisório)
   js/inventario-tela.js ← tela "Inventário" (#inventario, Gestão): montar a contagem, mandar para alguém, resultado, "Quem pode contar"
+  js/acesso-tela.js ← "Acesso ao inventário" no painel da pessoa (Funcionários): usuário + senha + liga/desliga, pela função
+                      acesso-funcionario
   js/contagens-tela.js ← tela do FUNCIONÁRIO ("Minhas contagens", #tela-funcionario fora do app): digitar/bipar, não achei,
                       terminar; o que não salvou fica em "veneza.contagens.fila" e é mandado de novo
   js/compras.js     ← lista de compras (puras + testes): venda por dia (Curva ABC do mês), dias que o estoque dura (estoque do
@@ -131,6 +133,9 @@ supabase/coletor.sql ← coletas (enviadas pelo celular) e coletor_pendentes (c�
                       coletor-fotos, ~60 KB, apagada quando o Italo marca "Já lancei")
 supabase/inventario.sql ← acesso_funcionarios, inventarios, inventario_itens; inventario_sugerir/criar (Italo, RLS) e as funções
                       do funcionário (inventario_quem_sou/minhas/itens_meus/contar/terminar, security definer, só as dele)
+supabase/functions/acesso-funcionario/ ← função (Deno, verify_jwt = false; confere autorizado()): cria/atualiza o login do
+                      funcionário no Supabase Auth com o e-mail interno <usuario>@func.italods.com.br (já confirmado), troca senha,
+                      bloqueia (ban) quando o acesso é desligado e grava acesso_funcionarios
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -308,7 +313,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   e a ida do arquivo para uma pasta do Drive da loja pelo Apps Script (o Google Drive para computador leva ao PC).
 - **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem (lugar do mapa com módulos, curva A,
   estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque
-  e o custo daquele momento (`inventario_criar`). O **funcionário** entra com e-mail/senha próprios (criado no Supabase Auth) e
+  e o custo daquele momento (`inventario_criar`). O **funcionário** recebe usuário e senha em Funcionários > pessoa > "Acesso ao
+  inventário" (o Italo define; login pela tela normal digitando só o usuário, `Inventario.loginParaEmail`) e
   está só em `acesso_funcionarios`, NUNCA em `usuarios_autorizados`: o app vê que não é autorizado, chama `inventario_quem_sou`
   e mostra só "Minhas contagens" (sem estoque do sistema). Resultado: bateram, diferentes (R$ pelo custo ou preço), não achou,
   recontar, arquivo de ajuste (provisório), fechar/reabrir. Demo do funcionário: `?demo=1&funcionario=1`.

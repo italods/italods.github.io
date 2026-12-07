@@ -72,5 +72,26 @@
     return { curva_a: "Curva A", negativo: "Estoque negativo", sem_contar: "Sem contar há 30 dias" }[origem] || "Contagem";
   }
 
-  return { ORIGENS: ORIGENS, lugarTexto: lugarTexto, resultado: resultado, progresso: progresso, txtAjuste: txtAjuste, nomeSugerido: nomeSugerido };
+  // Login do funcionário: usuário (definido em Funcionários) → e-mail interno do Supabase Auth
+  var DOMINIO_USUARIO = "func.italods.com.br";
+  function usuarioValido(u) { return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(String(u || "")); }
+  function semAcento(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function usuarioSugerido(nome) {
+    var partes = semAcento(nome).toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
+    var u = partes[0] || "";
+    if (u.length < 3 && partes[1]) u += "." + partes[1];
+    return u.slice(0, 30);
+  }
+  function emailDoUsuario(u) { return String(u || "").trim().toLowerCase() + "@" + DOMINIO_USUARIO; }
+  function loginParaEmail(texto) {
+    var t = String(texto || "").trim();
+    return t.indexOf("@") >= 0 ? t : emailDoUsuario(t);
+  }
+  function usuarioDoEmail(email) {
+    var e = String(email || "").toLowerCase(), fim = "@" + DOMINIO_USUARIO;
+    return e.slice(-fim.length) === fim ? e.slice(0, -fim.length) : e;
+  }
+
+  return { DOMINIO_USUARIO: DOMINIO_USUARIO, usuarioValido: usuarioValido, usuarioSugerido: usuarioSugerido,
+    emailDoUsuario: emailDoUsuario, loginParaEmail: loginParaEmail, usuarioDoEmail: usuarioDoEmail, ORIGENS: ORIGENS, lugarTexto: lugarTexto, resultado: resultado, progresso: progresso, txtAjuste: txtAjuste, nomeSugerido: nomeSugerido };
 });

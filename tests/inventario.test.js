@@ -35,3 +35,16 @@ test("lugar, progresso, nome sugerido e arquivo de ajuste", () => {
   assert.equal(I.txtAjuste([{ codigo: 7, contado: 2.5, produtos: { ean: "789000" } }, { codigo: 8, contado: 3 }, { codigo: 9, nao_achou: true }]),
     "789000;2,5\r\n8;3\r\n");
 });
+
+test("usuário do funcionário: sugestão, validação e e-mail interno", () => {
+  assert.equal(I.usuarioSugerido("Éverton Souza"), "everton");
+  assert.equal(I.usuarioSugerido("Jô Lima"), "jo.lima");
+  assert.equal(I.usuarioValido("everton"), true);
+  assert.equal(I.usuarioValido("Everton"), false);
+  assert.equal(I.usuarioValido("ev"), false);
+  assert.equal(I.usuarioValido("ana maria"), false);
+  assert.equal(I.loginParaEmail(" Everton "), "everton@func.italods.com.br");
+  assert.equal(I.loginParaEmail("dono@exemplo.com"), "dono@exemplo.com");
+  assert.equal(I.usuarioDoEmail("everton@func.italods.com.br"), "everton");
+  assert.equal(I.usuarioDoEmail("alguem@exemplo.com"), "alguem@exemplo.com");
+});

@@ -154,7 +154,9 @@
       linha("Folgas neste mês", String(r.folgas), false, "#rh-resumo") +
       linha("Banco de horas", banco, false, "#rh-banco") +
       linha("Férias", r.ferias, r.feriasAlerta, "#rh-ferias") +
-      linha("Exame (ASO)", r.exame, r.exameAlerta, "#rh-saude");
+      linha("Exame (ASO)", r.exame, r.exameAlerta, "#rh-saude") +
+      '<div id="rh-acesso" class="acesso-bloco"></div>';
+    if (window.AcessoTela) window.AcessoTela.desenhar($("rh-acesso"), f);
   }
 
   var CAMPOS_TEXTO = [["rh-nome", "nome"], ["rh-funcao", "funcao"], ["rh-telefone", "telefone"], ["rh-observacao", "observacao"],

@@ -2023,6 +2023,7 @@
     window.PrateleiraTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
     window.ColetorTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.InventarioTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
+    window.AcessoTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
     window.MapaTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
@@ -2107,12 +2108,13 @@
   function iniciarLogin() {
     $("form-login").addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var email = $("login-email").value.trim();
+      var digitado = $("login-email").value.trim();
+      var email = digitado ? window.Inventario.loginParaEmail(digitado) : "";
       var senha = $("login-senha").value;
       var erro = $("login-erro");
       erro.hidden = true;
       if (!email || !senha) {
-        erro.textContent = "Preencha e-mail e senha.";
+        erro.textContent = "Preencha o e-mail (ou usuário) e a senha.";
         erro.hidden = false;
         return;
       }
@@ -2160,7 +2162,8 @@
 
   function iniciarSenha() {
     $("login-esqueci").addEventListener("click", function () {
-      $("esqueci-email").value = $("login-email").value.trim();
+      var digitado = $("login-email").value.trim();
+      $("esqueci-email").value = digitado.indexOf("@") >= 0 ? digitado : "";
       $("esqueci-erro").hidden = true;
       $("esqueci-ok").hidden = true;
       mostrarTela("esqueci");

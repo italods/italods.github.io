@@ -437,9 +437,20 @@
       acessosFuncionarios: function () {
         return cliente.from("acesso_funcionarios").select("*").order("nome").then(resultado("carregar quem pode contar"), falhaRede("carregar quem pode contar"));
       },
-      salvarAcesso: function (a) {
-        return cliente.from("acesso_funcionarios").upsert({ email: a.email, nome: a.nome, funcionario_id: a.funcionario_id || null, ativo: a.ativo !== false },
-          { onConflict: "email" }).then(resultado("salvar o acesso"), falhaRede("salvar o acesso"));
+      // Usuário e senha do funcionário (função acesso-funcionario: cria/atualiza o login no Supabase Auth)
+      acessoFuncionario: function (corpo) {
+        var falha = "Não consegui salvar o acesso. Confira a internet e tente de novo.";
+        return cliente.functions.invoke("acesso-funcionario", { body: corpo }).then(function (r) {
+          if (r.error) {
+            var ctx = r.error.context;
+            if (ctx && typeof ctx.json === "function") {
+              return ctx.json().then(function (j) { throw new Error((j && j.erro) || falha); }, function () { throw new Error(falha); });
+            }
+            throw new Error(falha);
+          }
+          if (r.data && r.data.erro) throw new Error(r.data.erro);
+          return r.data;
+        }, function () { throw new Error(falha); });
       },
       inventarioSugerir: function (origem, local, de, ate, limite) {
         return cliente.rpc("inventario_sugerir", { p_origem: origem, p_local: local || null, p_mod_de: de || null, p_mod_ate: ate || null, p_limite: limite || 30 })
@@ -922,11 +933,15 @@
         return Promise.resolve(/[?&]funcionario=1/.test(location.search) ? { email: "func@demo", nome: "Funcionário (demo)" } : null);
       },
       acessosFuncionarios: function () { return Promise.resolve(ler("acesso_funcionarios")); },
-      salvarAcesso: function (a) {
-        var l = ler("acesso_funcionarios").filter(function (x) { return x.email !== a.email; });
-        l.push({ email: a.email, nome: a.nome, funcionario_id: a.funcionario_id || null, ativo: a.ativo !== false });
+      acessoFuncionario: function (c) {
+        var l = ler("acesso_funcionarios"), atual = l.filter(function (x) { return x.funcionario_id === c.funcionario_id; })[0];
+        var email = c.usuario + "@func.italods.com.br";
+        if (l.some(function (x) { return x.email === email && x.funcionario_id !== c.funcionario_id; })) return Promise.reject(new Error("Esse usuário já é de outra pessoa. Escolha outro."));
+        if (!atual && !c.senha) return Promise.reject(new Error("Defina uma senha para o primeiro acesso."));
+        l = l.filter(function (x) { return x !== atual; });
+        l.push({ email: email, nome: c.nome, usuario: c.usuario, funcionario_id: c.funcionario_id, ativo: c.ativo !== false });
         gravar("acesso_funcionarios", l);
-        return Promise.resolve(null);
+        return Promise.resolve({ ok: true });
       },
       inventarioSugerir: function (origem, local, de, ate, limite) {
         var mes = Object.keys(vendasDemo).sort().pop(), vend = {};

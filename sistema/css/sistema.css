@@ -1317,3 +1317,8 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .func-campos input { width: 110px; min-height: 48px; font: inherit; font-size: 1.2rem; font-weight: 800; text-align: center; border: 1px solid var(--borda-forte); border-radius: 10px; background: var(--superficie); color: var(--texto); }
 .func-campos input:disabled { background: var(--superficie-2); font-size: .9rem; font-weight: 600; }
 .func-campos .botao { min-height: 48px; }
+
+/* Acesso ao inventário (painel da pessoa em Funcionários) */
+.acesso-bloco { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borda); }
+.acesso-titulo { margin: 0 0 6px; font-size: 1rem; }
+.acesso-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

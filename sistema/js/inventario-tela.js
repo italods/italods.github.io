@@ -1,7 +1,7 @@
 /*
  * Tela "Inventário" (#inventario, Gestão): montar uma contagem (de um lugar do mapa, curva A, estoque negativo ou sem
  * contar há 30 dias), mandar para um funcionário, acompanhar e ver o resultado (bateu, diferente em unidades e R$,
- * não achou). Também "Quem pode contar" (acesso_funcionarios). Contas em inventario.js; o funcionário usa contagens-tela.js.
+ * não achou). Mostra quem pode contar (o acesso é dado em Funcionários, acesso-tela.js). Contas em inventario.js; o funcionário usa contagens-tela.js.
  */
 (function () {
   "use strict";
@@ -62,7 +62,7 @@
         return '<option value="' + esc(a.email) + '"' + (a.email === estado.responsavel ? " selected" : "") + ">" + esc(a.nome) + "</option>";
       }).join("") : "<option>Ninguém cadastrado</option>") + "</select></label></div>" +
       '<label class="campo"><span>Até quando (opcional)</span><input type="datetime-local" id="inv-prazo" value="' + esc(estado.prazo) + '" /></label>';
-    if (!ativos.length && estado.acessos) html += '<div class="resultado aviso"><p class="mini">Cadastre primeiro quem pode contar, no fim desta tela.</p></div>';
+    if (!ativos.length && estado.acessos) html += '<div class="resultado aviso"><p class="mini">Dê acesso a alguém primeiro: Funcionários &gt; toque na pessoa &gt; Acesso ao inventário.</p></div>';
     html += '<div class="acoes"><button type="button" class="botao" data-acao="previa">Ver os produtos</button></div>';
     if (estado.previa) html += telaPrevia(ativos.length);
     html += "</div>";
@@ -79,17 +79,15 @@
     }).join("") + "</ul>";
     html += "</div>";
 
-    html += '<div class="bloco"><h2>Quem pode contar</h2><p class="suave mini">O funcionário entra no sistema com o e-mail e a senha dele e só vê "Minhas contagens": ' +
-      "nada de caixa, vendas, cartões ou RH. Para criar a senha: no Supabase, Authentication &gt; Users &gt; Add user (mesmo e-mail, marque Auto Confirm).</p>";
+    html += '<div class="bloco"><h2>Quem pode contar</h2><p class="suave mini">Para dar ou tirar o acesso: <a href="#rh">Funcionários</a> &gt; toque na pessoa &gt; ' +
+      '"Acesso ao inventário" (usuário e senha). Quem tem acesso só vê "Minhas contagens".</p>';
     if (estado.acessos && estado.acessos.length) {
       html += '<ul class="produtos-lista">' + estado.acessos.map(function (a) {
-        return '<li><div class="produto-nome">' + esc(a.nome) + (a.ativo ? "" : ' <span class="etiqueta">sem acesso</span>') + '</div><div class="produto-preco"><button type="button" class="botao fantasma pequeno" data-ativo="' +
-          esc(a.email) + '">' + (a.ativo ? "Tirar o acesso" : "Devolver o acesso") + '</button></div><div class="produto-info suave">' + esc(a.email) + "</div></li>";
+        return '<li><div class="produto-nome">' + esc(a.nome) + '</div><div class="produto-preco"><span class="etiqueta' + (a.ativo ? " ok" : "") + '">' +
+          (a.ativo ? "pode entrar" : "sem acesso") + '</span></div><div class="produto-info suave">usuário ' + esc(a.usuario || I.usuarioDoEmail(a.email)) + "</div></li>";
       }).join("") + "</ul>";
     }
-    html += '<div class="dupla"><label class="campo"><span>Nome</span><input type="text" id="inv-acesso-nome" maxlength="60" placeholder="Ex.: João" /></label>' +
-      '<label class="campo"><span>E-mail</span><input type="email" id="inv-acesso-email" autocomplete="off" placeholder="nome@gmail.com" /></label></div>' +
-      '<div class="acoes"><button type="button" class="botao" data-acao="acesso">Dar acesso</button></div></div>';
+    html += "</div>";
     return html;
   }
 
@@ -210,20 +208,6 @@
     if (d.acao === "criar") { criar(b); return; }
     if (d.abrir) { abrir(d.abrir); return; }
     if (d.acao === "voltar") { mostrar(); return; }
-    if (d.acao === "acesso") {
-      var nome = $("inv-acesso-nome").value.trim(), email = $("inv-acesso-email").value.trim().toLowerCase();
-      if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { u.mostrarErro(new Error("Preencha o nome e um e-mail válido.")); return; }
-      u.ocupado(b, true, "Salvando…");
-      u.db.salvarAcesso({ email: email, nome: nome, ativo: true }).then(function () { u.toast("Acesso dado para " + nome + "."); mostrar(); },
-        function (e) { u.mostrarErro(erroTabela(e)); u.ocupado(b, false); });
-      return;
-    }
-    if (d.ativo) {
-      var a = (estado.acessos || []).filter(function (x) { return x.email === d.ativo; })[0];
-      if (!a) return;
-      u.db.salvarAcesso(Object.assign({}, a, { ativo: !a.ativo })).then(mostrar, function (e) { u.mostrarErro(erroTabela(e)); });
-      return;
-    }
     var c = estado.aberta;
     if (!c) return;
     if (d.acao === "recontar") {

@@ -1,7 +1,9 @@
 -- =====================================================================
 -- Sistema Veneza — Inventário rotativo (rode DEPOIS do schema.sql, produtos.sql, vendas.sql e mapa.sql)
 -- Cole no SQL Editor e clique em "Run". Pode rodar de novo: não apaga dados.
---   acesso_funcionarios → e-mails dos funcionários que podem entrar (só veem "Minhas contagens")
+--   acesso_funcionarios → funcionários que podem entrar (só veem "Minhas contagens"). Criado pelo sistema em Funcionários >
+--                         pessoa > "Acesso ao inventário" (função acesso-funcionario): usuário + senha; o e-mail é
+--                         interno, <usuario>@func.italods.com.br
 --   inventarios         → cada contagem: nome, para quem, prazo, situação
 --   inventario_itens    → produtos da contagem: lugar no mapa, estoque do sistema na hora (o funcionário NÃO vê),
 --                         custo estimado, quanto contou ou "não achei"
@@ -16,6 +18,10 @@ create table if not exists public.acesso_funcionarios (
   ativo          boolean not null default true,
   criado_em      timestamptz not null default now()
 );
+alter table public.acesso_funcionarios add column if not exists usuario text check (usuario is null or usuario ~ '^[a-z0-9][a-z0-9._-]{2,29}$');
+alter table public.acesso_funcionarios add column if not exists user_id uuid;
+create unique index if not exists acesso_funcionarios_usuario on public.acesso_funcionarios (usuario) where usuario is not null;
+create unique index if not exists acesso_funcionarios_funcionario on public.acesso_funcionarios (funcionario_id) where funcionario_id is not null;
 
 create table if not exists public.inventarios (
   id            uuid primary key default gen_random_uuid(),

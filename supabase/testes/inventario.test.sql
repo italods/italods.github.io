@@ -72,6 +72,14 @@ update acesso_funcionarios set ativo = false where email = 'func@x.com';
 set request.jwt.claims = '{"email":"func@x.com"}';
 select pg_temp.ok((select count(*) from inventario_quem_sou()) = 0, 'desativado');
 
+-- usuário (criado em Funcionários): formato e um por pessoa
+set request.jwt.claims = '{"email":"dono@x.com"}';
+select pg_temp.espera_erro($q$insert into acesso_funcionarios (email, nome, usuario) values ('a@func.italods.com.br', 'A', 'Com Espaço')$q$, 'check');
+insert into acesso_funcionarios (email, nome, usuario) values ('joao.s@func.italods.com.br', 'João', 'joao.s');
+select pg_temp.espera_erro($q$insert into acesso_funcionarios (email, nome, usuario) values ('b@func.italods.com.br', 'B', 'joao.s')$q$, 'duplicate');
+update acesso_funcionarios set email = 'joao.silva@func.italods.com.br', usuario = 'joao.silva' where usuario = 'joao.s';
+select pg_temp.ok((select count(*) from acesso_funcionarios where usuario = 'joao.silva') = 1, 'trocar o usuário');
+
 set request.jwt.claims = '{"email":"intruso@x.com"}';
 select pg_temp.espera_erro($q$select inventario_criar('x', '', 'func@x.com', null, array[201])$q$, 'row-level security');
 reset role;
