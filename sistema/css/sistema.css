@@ -1293,3 +1293,27 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .col-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .col-foto.vazia { display: flex; align-items: center; justify-content: center; font-size: .7rem; color: var(--suave); cursor: default; }
 .col-acoes-fim { flex-direction: column; align-items: stretch; }
+
+/* Inventário rotativo */
+.inv-barra { display: block; grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--superficie-2); overflow: hidden; margin-top: 6px; }
+.inv-barra i { display: block; height: 100%; background: var(--primaria); }
+.etiqueta.ok { background: var(--primaria-fraca); color: var(--primaria-fraca-texto); }
+.texto-falta { color: var(--falta); font-weight: 800; }
+.texto-ok { color: var(--primaria); font-weight: 800; }
+.inv-previa .marcar { align-items: flex-start; font-weight: 600; }
+.inv-previa .marcar > span { display: flex; flex-direction: column; }
+.inv-previa li { display: block !important; }
+.tela-funcionario { min-height: 100vh; background: var(--fundo, var(--superficie-2)); }
+.func-topo { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--superficie); border-bottom: 1px solid var(--borda); position: sticky; top: 0; z-index: 5; }
+.func-topo #func-nome { flex: 1; }
+.func-corpo { max-width: 720px; margin: 0 auto; padding: 16px; }
+.func-corpo h2 { margin: 0 0 12px; }
+.func-contagem { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; font: inherit; color: var(--texto); cursor: pointer; border: 1px solid var(--borda); }
+.func-item { display: flex !important; flex-direction: column; gap: 8px; padding: 12px 0 !important; }
+.func-item.feito .func-nome strong { color: var(--suave); }
+.func-item.ativo { background: var(--primaria-fraca); border-radius: 10px; padding: 12px 8px !important; }
+.func-nome { display: flex; flex-direction: column; gap: 2px; }
+.func-campos { display: flex; gap: 8px; align-items: center; }
+.func-campos input { width: 110px; min-height: 48px; font: inherit; font-size: 1.2rem; font-weight: 800; text-align: center; border: 1px solid var(--borda-forte); border-radius: 10px; background: var(--superficie); color: var(--texto); }
+.func-campos input:disabled { background: var(--superficie-2); font-size: .9rem; font-weight: 600; }
+.func-campos .botao { min-height: 48px; }

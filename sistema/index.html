@@ -100,6 +100,20 @@
   </section>
 
   <!-- Aplicação -->
+  <!-- Funcionário: só "Minhas contagens" (inventário rotativo) -->
+  <section id="tela-funcionario" class="tela-funcionario" hidden>
+    <header class="func-topo">
+      <img class="marca-logo" src="../assets/logo-veneza.png" alt="Supermercado Veneza" width="96" height="40" />
+      <span class="suave mini" id="func-nome"></span>
+      <button type="button" class="botao fantasma pequeno" id="func-sair">Sair</button>
+    </header>
+    <div id="func-aviso" class="aviso" role="alert" hidden>
+      <span id="func-aviso-texto"></span>
+      <button type="button" class="aviso-fechar" id="func-aviso-fechar" aria-label="Fechar aviso">×</button>
+    </div>
+    <main class="func-corpo" id="func-conteudo"></main>
+  </section>
+
   <div id="app" class="app" hidden>
     <!-- Barra lateral (computador) -->
     <aside class="sidebar" id="menu-lateral">
@@ -119,6 +133,7 @@
         <a href="#vendas" data-modulo="vendas"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-rotulo">Vendas do mês</span></a>
         <a href="#compras" data-modulo="compras"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.8l2-8H6.3"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nav-rotulo">Lista de compras</span></a>
         <a href="#mapa" data-modulo="mapa"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="nav-rotulo">Mapa da loja</span></a>
+        <a href="#inventario" data-modulo="inventario"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17.5" rx="2"/><path d="M9 3.5h6v3H9zM8.5 11l1.5 1.5 3-3M8.5 16.5h7"/></svg><span class="nav-rotulo">Inventário</span></a>
         <a href="#escuta" data-modulo="escuta"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="nav-rotulo">Veneza Escuta</span><span class="nav-badge" data-badge="escuta" hidden></span></a>
         <a href="#rh" data-modulo="rh"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.3c2 .8 3.5 2.8 3.5 5.7"/></svg><span class="nav-rotulo">Funcionários</span><span class="nav-badge" data-badge="rh" hidden></span></a>
         <p class="nav-grupo">Outros</p>
@@ -588,6 +603,11 @@
           <p class="suave mini" id="produtos-busca-info"></p>
           <div id="produtos-resultado"></div>
         </div>
+      </section>
+
+      <!-- ========================= INVENTÁRIO ========================= -->
+      <section id="aba-inventario" class="aba" hidden>
+        <div id="inventario-conteudo"><p class="vazio">Carregando…</p></div>
       </section>
 
       <!-- ========================= COLETOR ========================= -->
@@ -1317,6 +1337,7 @@
   <script src="js/produtos.js"></script>
   <script src="js/vendas.js"></script>
   <script src="js/mapa.js"></script>
+  <script src="js/inventario.js"></script>
   <script src="js/prateleira.js"></script>
   <script src="js/db.js"></script>
   <script src="js/escuta-db.js"></script>
@@ -1338,6 +1359,8 @@
   <script src="js/vendas-tela.js"></script>
   <script src="js/coletor.js"></script>
   <script src="js/coletor-tela.js"></script>
+  <script src="js/inventario-tela.js"></script>
+  <script src="js/contagens-tela.js"></script>
   <script src="js/compras.js"></script>
   <script src="js/compras-tela.js"></script>
   <script src="js/mapa-tela.js"></script>

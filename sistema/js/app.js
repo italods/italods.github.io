@@ -209,17 +209,18 @@
     $("tela-esqueci").hidden = qual !== "esqueci";
     $("tela-nova-senha").hidden = qual !== "nova-senha";
     $("app").hidden = qual !== "app";
+    $("tela-funcionario").hidden = qual !== "funcionario";
   }
 
   var ABAS_CAIXA = ["caixa", "conferir"];
   var ABAS_HISTORICO = ["historico", "movimentos", "relatorio"];
-  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", compras: "compras", mapa: "mapa", coletor: "coletor", configuracoes: "config" };
+  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", compras: "compras", mapa: "mapa", inventario: "inventario", coletor: "coletor", configuracoes: "config" };
   var ABAS_ESCUTA = ["escuta", "escuta-mensagens", "escuta-plaquinhas", "escuta-catalogo"];
   var ABAS_CARTOES = ["cartoes", "cartoes-taxas"];
   var ABAS_RH = ["rh", "rh-escala", "rh-ocorrencias", "rh-banco", "rh-ferias", "rh-custos", "rh-saude", "rh-resumo"];
   var ABAS_VISAO = ["visao"];
   var ABAS = ABAS_VISAO.concat(ABAS_CAIXA, ABAS_HISTORICO, Object.keys(ABAS_SOLTAS), ABAS_ESCUTA, ABAS_CARTOES, ABAS_RH);
-  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", compras: "Lista de compras", mapa: "Mapa da loja", coletor: "Coletor",
+  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", compras: "Lista de compras", mapa: "Mapa da loja", inventario: "Inventário", coletor: "Coletor",
     config: "Configurações", cartoes: "Cartões", escuta: "Veneza Escuta", rh: "Funcionários" };
   function moduloDaAba(aba) {
     if (ABAS_SOLTAS[aba]) return ABAS_SOLTAS[aba];
@@ -292,6 +293,7 @@
     if (aba === "compras") window.ComprasTela.mostrar();
     if (aba === "mapa") window.MapaTela.mostrar();
     if (aba === "coletor") window.ColetorTela.mostrar();
+    if (aba === "inventario") window.InventarioTela.mostrar();
   }
 
   /* ========================= Módulo 1: Conferência ========================= */
@@ -2020,6 +2022,7 @@
     });
     window.PrateleiraTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
     window.ColetorTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
+    window.InventarioTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.MapaTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
@@ -2062,10 +2065,14 @@
     };
     return db.autorizado().then(function (ok) {
       if (ok) { iniciar(); return; }
-      return db.sair().then(function () {
-        mostrarTela("login");
-        $("login-erro").textContent = "O e-mail " + usuarioEmail + " não está na lista de usuários autorizados.";
-        $("login-erro").hidden = false;
+      // Funcionário com acesso ao inventário: só "Minhas contagens"
+      return db.souFuncionario().then(function (func) {
+        if (func) { entrarFuncionario(func); return; }
+        return db.sair().then(function () {
+          mostrarTela("login");
+          $("login-erro").textContent = "O e-mail " + usuarioEmail + " não está na lista de usuários autorizados.";
+          $("login-erro").hidden = false;
+        });
       });
     }, function (e) {
       // Sem internet: deixa entrar para contar; salvar mostrará o erro
@@ -2074,6 +2081,27 @@
       $("login-erro").textContent = e.message;
       $("login-erro").hidden = false;
     });
+  }
+
+  function entrarFuncionario(func) {
+    var erroFunc = function (e) {
+      $("func-aviso-texto").textContent = (e && e.message) || String(e);
+      $("func-aviso").hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    $("func-aviso-fechar").onclick = function () { $("func-aviso").hidden = true; };
+    window.ContagensTela.iniciar({
+      db: db, toast: toast, mostrarErro: erroFunc, ocupado: ocupado, escapar: escapar,
+      sair: function () {
+        db.sair().then(function () {
+          if (DEMO) { location.href = location.pathname; return; }
+          mostrarTela("login");
+        });
+      }
+    });
+    mostrarTela("funcionario");
+    $("login-erro").hidden = true;
+    window.ContagensTela.mostrar(func);
   }
 
   function iniciarLogin() {

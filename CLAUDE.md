@@ -56,6 +56,11 @@ sistema/
                       resumo, TXT (provisório código;quantidade até chegar o exemplo do coletor do Diamante), nome do arquivo
   js/coletor-tela.js ← tela "Coletor" (#coletor, Dia a dia): câmera/leitor Bluetooth/digitar, coleta guardada no celular
                       (localStorage "veneza.coletas", cadastro em "veneza.catalogo"), fora do cadastro = foto + quantidade
+  js/inventario.js  ← inventário rotativo (puras + testes): resultado (bateu, diferente em unidades e R$ pelo custo estimado ou
+                      preço, não achou, falta contar), lugar no mapa em texto, progresso, arquivo de ajuste (provisório)
+  js/inventario-tela.js ← tela "Inventário" (#inventario, Gestão): montar a contagem, mandar para alguém, resultado, "Quem pode contar"
+  js/contagens-tela.js ← tela do FUNCIONÁRIO ("Minhas contagens", #tela-funcionario fora do app): digitar/bipar, não achei,
+                      terminar; o que não salvou fica em "veneza.contagens.fila" e é mandado de novo
   js/compras.js     ← lista de compras (puras + testes): venda por dia (Curva ABC do mês), dias que o estoque dura (estoque do
                       cadastro menos a venda desde a data dele), quanto comprar para 7/15/30 dias, custo estimado, estoque negativo
   js/compras-tela.js ← tela "Lista de compras" (#compras): Vai acabar, Acabou, Estoque negativo; filtro de curva; WhatsApp/Copiar
@@ -124,6 +129,8 @@ supabase/mapa.sql ← mapa_locais (setor, módulos, prateleiras, observação de
                       mapa_vendas e mapa_produtos_do_local (rodar depois do vendas.sql)
 supabase/coletor.sql ← coletas (enviadas pelo celular) e coletor_pendentes (código fora do cadastro + foto na pasta privada
                       coletor-fotos, ~60 KB, apagada quando o Italo marca "Já lancei")
+supabase/inventario.sql ← acesso_funcionarios, inventarios, inventario_itens; inventario_sugerir/criar (Italo, RLS) e as funções
+                      do funcionário (inventario_quem_sou/minhas/itens_meus/contar/terminar, security definer, só as dele)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -299,8 +306,12 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   "Enviar para o sistema" (funciona sem internet). Código fora do cadastro: foto do produto (reduzida no aparelho) + quantidade →
   "Fora do cadastro (para lançar)"; "Já lancei" apaga a foto. Falta: o formato do TXT do Diamante (o Italo vai mandar o exemplo)
   e a ida do arquivo para uma pasta do Drive da loja pelo Apps Script (o Google Drive para computador leva ao PC).
-  Próximo pedido: inventário rotativo dos funcionários (login restrito só com Coletor e "Minhas contagens"; muda a regra
-  "sem acesso dos funcionários", só para essas telas).
+- **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem (lugar do mapa com módulos, curva A,
+  estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque
+  e o custo daquele momento (`inventario_criar`). O **funcionário** entra com e-mail/senha próprios (criado no Supabase Auth) e
+  está só em `acesso_funcionarios`, NUNCA em `usuarios_autorizados`: o app vê que não é autorizado, chama `inventario_quem_sou`
+  e mostra só "Minhas contagens" (sem estoque do sistema). Resultado: bateram, diferentes (R$ pelo custo ou preço), não achou,
+  recontar, arquivo de ajuste (provisório), fechar/reabrir. Demo do funcionário: `?demo=1&funcionario=1`.
 
 ### RH
 - Dados dos funcionários **só no banco** (nunca no código nem nos testes: nomes inventados). Ficha completa
@@ -335,7 +346,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   passo a passo em `desligamento_passos` e prazo de 10 dias.
 - **Saúde**: exames ASO (`rh_exames`, próximo exame padrão 24 meses), treinamentos e entrega de EPI/uniforme
   (ficha para assinar). Avisos do RH (`RHFolha.avisos`) entram em "O que precisa de atenção".
-- Sem acesso dos funcionários ao sistema, sem registro de ponto, sem processo de admissão (decisões do Italo).
+- Sem acesso dos funcionários ao sistema (exceto "Minhas contagens" do inventário rotativo, dez/2026), sem registro de ponto,
+  sem processo de admissão (decisões do Italo).
 
 ### Veneza Escuta
 - Cliente (papel `anon`) não lê nenhuma tabela. Só chama `escuta_plaquinha`, `escuta_buscar_produtos`
@@ -396,6 +408,8 @@ psql -d teste -f supabase/mapa.sql
 psql -d teste -f supabase/testes/mapa.test.sql     # idem (mapa da loja)
 psql -d teste -f supabase/coletor.sql
 psql -d teste -f supabase/testes/coletor.test.sql  # idem (coletor)
+psql -d teste -f supabase/inventario.sql
+psql -d teste -f supabase/testes/inventario.test.sql  # idem (inventário rotativo)
 ```
 
 ## Publicar

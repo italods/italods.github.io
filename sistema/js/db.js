@@ -429,6 +429,56 @@
             .then(resultado("marcar como lançado"), falhaRede("marcar como lançado"));
         });
       },
+      // Inventário rotativo (Italo: tabelas com RLS; funcionário: só as funções inventario_* com as contagens dele)
+      souFuncionario: function () {
+        return cliente.rpc("inventario_quem_sou").then(resultado("verificar seu acesso"), falhaRede("verificar seu acesso"))
+          .then(function (l) { return l && l[0] || null; }, function () { return null; });
+      },
+      acessosFuncionarios: function () {
+        return cliente.from("acesso_funcionarios").select("*").order("nome").then(resultado("carregar quem pode contar"), falhaRede("carregar quem pode contar"));
+      },
+      salvarAcesso: function (a) {
+        return cliente.from("acesso_funcionarios").upsert({ email: a.email, nome: a.nome, funcionario_id: a.funcionario_id || null, ativo: a.ativo !== false },
+          { onConflict: "email" }).then(resultado("salvar o acesso"), falhaRede("salvar o acesso"));
+      },
+      inventarioSugerir: function (origem, local, de, ate, limite) {
+        return cliente.rpc("inventario_sugerir", { p_origem: origem, p_local: local || null, p_mod_de: de || null, p_mod_ate: ate || null, p_limite: limite || 30 })
+          .then(resultado("escolher os produtos"), falhaRede("escolher os produtos"));
+      },
+      inventarioCriar: function (c) {
+        return cliente.rpc("inventario_criar", { p_nome: c.nome, p_origem: c.origem || "", p_responsavel: c.responsavel, p_prazo: c.prazo || null, p_codigos: c.codigos })
+          .then(resultado("criar a contagem"), falhaRede("criar a contagem"));
+      },
+      inventarios: function () {
+        return cliente.from("inventarios").select("*, inventario_itens(contado, nao_achou)").order("criado_em", { ascending: false }).limit(40)
+          .then(resultado("carregar as contagens"), falhaRede("carregar as contagens"));
+      },
+      inventarioItens: function (idInv) {
+        return cliente.from("inventario_itens").select("*, produtos(descricao, unidade, ean)").eq("inventario_id", idInv).order("ordem")
+          .then(resultado("carregar a contagem"), falhaRede("carregar a contagem"));
+      },
+      inventarioSituacao: function (idInv, situacao) {
+        var campos = { situacao: situacao };
+        if (situacao === "fechada") campos.fechado_em = new Date().toISOString();
+        if (situacao === "aberta") campos.terminado_em = null;
+        return cliente.from("inventarios").update(campos).eq("id", idInv).then(resultado("mudar a contagem"), falhaRede("mudar a contagem"));
+      },
+      inventarioApagar: function (idInv) {
+        return cliente.from("inventarios").delete().eq("id", idInv).then(resultado("apagar a contagem"), falhaRede("apagar a contagem"));
+      },
+      minhasContagens: function () {
+        return cliente.rpc("inventario_minhas").then(resultado("carregar suas contagens"), falhaRede("carregar suas contagens"));
+      },
+      itensMeus: function (idInv) {
+        return cliente.rpc("inventario_itens_meus", { p_inventario: idInv }).then(resultado("carregar a contagem"), falhaRede("carregar a contagem"));
+      },
+      contar: function (idInv, codigo, contado, naoAchou) {
+        return cliente.rpc("inventario_contar", { p_inventario: idInv, p_codigo: codigo, p_contado: contado, p_nao_achou: !!naoAchou })
+          .then(resultado("salvar a contagem"), falhaRede("salvar a contagem"));
+      },
+      terminarContagem: function (idInv) {
+        return cliente.rpc("inventario_terminar", { p_inventario: idInv }).then(resultado("terminar a contagem"), falhaRede("terminar a contagem"));
+      },
       paradosVendas: function (mes, limite) {
         var acao = "carregar os produtos parados";
         return cliente.rpc("vendas_parados", { p_mes: mes, p_limite: limite || 60 }).then(resultado(acao), falhaRede(acao));
@@ -677,7 +727,7 @@
       pedirNovaSenha: function () { return Promise.resolve({}); },
       usarLinkSenha: function () { return Promise.resolve({ session: sessao }); },
       trocarSenha: function () { return Promise.resolve({ user: sessao.user }); },
-      autorizado: function () { return Promise.resolve(true); },
+      autorizado: function () { return Promise.resolve(!/[?&]funcionario=1/.test(location.search)); },
       listarConferencias: function (f) { return Promise.resolve(filtrar(ler("conferencias"), f)); },
       salvarConferencia: function (d, i) { return salvar("conferencias", CAMPOS_CONFERENCIA, d, i); },
       apagarConferencia: function (i) { return apagar("conferencias", i); },
@@ -866,6 +916,102 @@
         gravar("coletor_pendentes", ler("coletor_pendentes").map(function (x) {
           return x.id === p.id ? Object.assign({}, x, { resolvido_em: new Date().toISOString(), foto: null }) : x;
         }));
+        return Promise.resolve(null);
+      },
+      souFuncionario: function () {
+        return Promise.resolve(/[?&]funcionario=1/.test(location.search) ? { email: "func@demo", nome: "Funcionário (demo)" } : null);
+      },
+      acessosFuncionarios: function () { return Promise.resolve(ler("acesso_funcionarios")); },
+      salvarAcesso: function (a) {
+        var l = ler("acesso_funcionarios").filter(function (x) { return x.email !== a.email; });
+        l.push({ email: a.email, nome: a.nome, funcionario_id: a.funcionario_id || null, ativo: a.ativo !== false });
+        gravar("acesso_funcionarios", l);
+        return Promise.resolve(null);
+      },
+      inventarioSugerir: function (origem, local, de, ate, limite) {
+        var mes = Object.keys(vendasDemo).sort().pop(), vend = {};
+        (vendasDemo[mes] || []).forEach(function (v) { vend[v.codigo] = v; });
+        var lugar = {};
+        ler("mapa_produtos").forEach(function (g) { if (!lugar[g.codigo] || g.local === local) lugar[g.codigo] = g; });
+        var l = Object.keys(produtosDemo).map(function (k) {
+          var p = produtosDemo[k], g = lugar[k] || {}, v = vend[k] || {};
+          return { codigo: p.codigo, descricao: p.descricao, estoque: p.estoque, local: g.local || null, modulo: g.modulo == null ? null : g.modulo,
+            prateleira: g.prateleira == null ? null : g.prateleira, vendido: v.total_centavos || 0, classe: v.classe };
+        }).filter(function (x) {
+          if (origem === "lugar") return x.local === local && (!de || x.modulo >= de) && (!ate || x.modulo <= ate);
+          if (origem === "curva_a") return x.classe === "A";
+          if (origem === "negativo") return x.estoque < 0;
+          if (origem === "sem_contar") return (x.estoque || 0) !== 0 || x.vendido > 0;
+          return false;
+        });
+        l.sort(function (a, b) {
+          if (origem === "lugar") return (a.modulo || 99) - (b.modulo || 99) || ((a.prateleira || 98) - (b.prateleira || 98));
+          return b.vendido - a.vendido;
+        });
+        return Promise.resolve(l.slice(0, limite || 30));
+      },
+      inventarioCriar: function (c) {
+        var idInv = id(), lugar = {};
+        ler("mapa_produtos").forEach(function (g) { if (!lugar[g.codigo]) lugar[g.codigo] = g; });
+        var invs = ler("inventarios");
+        invs.unshift({ id: idInv, nome: c.nome, origem: c.origem || "", responsavel: c.responsavel, prazo: c.prazo || null, situacao: "aberta",
+          criado_em: new Date().toISOString(), criado_por: EMAIL, terminado_em: null, fechado_em: null });
+        gravar("inventarios", invs);
+        var itens = ler("inventario_itens");
+        c.codigos.forEach(function (cod, i) {
+          var p = produtosDemo[cod] || { descricao: "Cód. " + cod }, g = lugar[cod] || {};
+          itens.push({ inventario_id: idInv, codigo: cod, ordem: i + 1, local: g.local || null, modulo: g.modulo == null ? null : g.modulo,
+            prateleira: g.prateleira == null ? null : g.prateleira, estoque_sistema: p.estoque == null ? null : p.estoque, estoque_em: p.importado_em || null,
+            custo_centavos: null, preco_centavos: p.preco_centavos == null ? null : p.preco_centavos, contado: null, nao_achou: false, contado_em: null,
+            produtos: { descricao: p.descricao, unidade: p.unidade || "", ean: p.ean || "" } });
+        });
+        gravar("inventario_itens", itens);
+        return Promise.resolve(idInv);
+      },
+      inventarios: function () {
+        var itens = ler("inventario_itens");
+        return Promise.resolve(ler("inventarios").map(function (i) {
+          return Object.assign({}, i, { inventario_itens: itens.filter(function (t) { return t.inventario_id === i.id; })
+            .map(function (t) { return { contado: t.contado, nao_achou: t.nao_achou }; }) });
+        }));
+      },
+      inventarioItens: function (idInv) {
+        return Promise.resolve(ler("inventario_itens").filter(function (t) { return t.inventario_id === idInv; })
+          .sort(function (a, b) { return a.ordem - b.ordem; }));
+      },
+      inventarioSituacao: function (idInv, situacao) {
+        gravar("inventarios", ler("inventarios").map(function (i) { return i.id === idInv ? Object.assign({}, i, { situacao: situacao }) : i; }));
+        return Promise.resolve(null);
+      },
+      inventarioApagar: function (idInv) {
+        gravar("inventarios", ler("inventarios").filter(function (i) { return i.id !== idInv; }));
+        gravar("inventario_itens", ler("inventario_itens").filter(function (t) { return t.inventario_id !== idInv; }));
+        return Promise.resolve(null);
+      },
+      minhasContagens: function () {
+        var itens = ler("inventario_itens");
+        return Promise.resolve(ler("inventarios").filter(function (i) { return i.situacao === "aberta"; }).map(function (i) {
+          var t = itens.filter(function (x) { return x.inventario_id === i.id; });
+          return { id: i.id, nome: i.nome, prazo: i.prazo, situacao: i.situacao, criado_em: i.criado_em, total: t.length,
+            contados: t.filter(function (x) { return x.contado != null || x.nao_achou; }).length };
+        }));
+      },
+      itensMeus: function (idInv) {
+        return Promise.resolve(ler("inventario_itens").filter(function (t) { return t.inventario_id === idInv; })
+          .sort(function (a, b) { return a.ordem - b.ordem; }).map(function (t) {
+            return { codigo: t.codigo, descricao: t.produtos.descricao, ean: t.produtos.ean, unidade: t.produtos.unidade, ordem: t.ordem, local: t.local,
+              modulo: t.modulo, prateleira: t.prateleira, contado: t.contado, nao_achou: t.nao_achou };
+          }));
+      },
+      contar: function (idInv, codigo, contado, naoAchou) {
+        gravar("inventario_itens", ler("inventario_itens").map(function (t) {
+          return t.inventario_id === idInv && t.codigo === codigo ? Object.assign({}, t, { contado: naoAchou ? null : contado, nao_achou: !!naoAchou,
+            contado_em: contado == null && !naoAchou ? null : new Date().toISOString() }) : t;
+        }));
+        return Promise.resolve(null);
+      },
+      terminarContagem: function (idInv) {
+        gravar("inventarios", ler("inventarios").map(function (i) { return i.id === idInv ? Object.assign({}, i, { situacao: "terminada", terminado_em: new Date().toISOString() }) : i; }));
         return Promise.resolve(null);
       },
       paradosVendas: function (mes, limite) {
