@@ -4,16 +4,10 @@
 // "Cópias do Sistema Veneza" do Drive.
 // Ficam as 12 últimas (3 meses).
 //
-// COMO USAR (no mesmo projeto dos cupons):
-// 1. + ao lado de "Arquivos" > Script > copia
-// 2. Apague tudo e cole este arquivo. Salve.
-// 3. Escolha instalarCopia lá em cima e
-//    clique em Executar. Aceite a permissão.
-//
-// Se for um projeto SEPARADO: troque o texto
-// COLE_AQUI_A_SENHA abaixo pela senha que
-// está na linha "var SENHA" do script dos
-// cupons (entre as aspas).
+// Projeto SEPARADO, com permissão só para a
+// pasta que ele cria (veja appsscript.json).
+// Troque COLE_AQUI_A_SENHA abaixo pela senha
+// da linha "var SENHA" do script dos cupons.
 
 var COPIA_SENHA_PROPRIA = "COLE_AQUI_A_SENHA";
 
@@ -37,6 +31,22 @@ function copiaSenha() {
   throw new Error("Falta a senha: cole este " +
     "arquivo no mesmo projeto dos cupons, " +
     "ou preencha COPIA_SENHA_PROPRIA.");
+}
+
+// Só mexe na pasta que ele mesmo criou
+// (permissão "drive.file" no appsscript.json)
+function copiaPasta() {
+  var props =
+    PropertiesService.getScriptProperties();
+  var id = props.getProperty("pasta");
+  if (id) {
+    try {
+      return DriveApp.getFolderById(id);
+    } catch (e) { /* apagada: cria outra */ }
+  }
+  var p = DriveApp.createFolder(COPIA_PASTA);
+  props.setProperty("pasta", p.getId());
+  return p;
 }
 
 function instalarCopia() {
@@ -76,10 +86,7 @@ function fazerCopia() {
   Logger.log("3. Cópia recebida: " +
     Math.round(blob.getBytes().length
       / 1024) + " KB");
-  var it = DriveApp.getFoldersByName(
-    COPIA_PASTA);
-  var pasta = it.hasNext() ? it.next() :
-    DriveApp.createFolder(COPIA_PASTA);
+  var pasta = copiaPasta();
   var dia = Utilities.formatDate(new Date(),
     "America/Fortaleza", "yyyy-MM-dd");
   var nome = "copia-sistema-veneza-" + dia +
