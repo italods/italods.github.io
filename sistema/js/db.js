@@ -437,6 +437,21 @@
       acessosFuncionarios: function () {
         return cliente.from("acesso_funcionarios").select("*").order("nome").then(resultado("carregar quem pode contar"), falhaRede("carregar quem pode contar"));
       },
+      // Cópia de segurança (função copia): devolve o arquivo .json.gz e o resumo
+      baixarCopia: function () {
+        var falha = "Não consegui fazer a cópia. Confira a internet e tente de novo.";
+        return cliente.auth.getSession().then(function (r) {
+          var sessao = r.data && r.data.session;
+          if (!sessao) throw new Error("Sua sessão expirou. Entre de novo.");
+          return fetch(CFG.SUPABASE_URL + "/functions/v1/copia", {
+            method: "POST", headers: { Authorization: "Bearer " + sessao.access_token, apikey: CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}"
+          }).catch(function () { throw new Error(falha); });
+        }).then(function (resp) {
+          if (!resp.ok) return resp.json().then(function (j) { throw new Error((j && j.erro) || falha); }, function () { throw new Error(falha); });
+          var nome = (/filename="([^"]+)"/.exec(resp.headers.get("content-disposition") || "") || [])[1] || "copia-sistema-veneza.json.gz";
+          return resp.blob().then(function (b) { return { arquivo: b, nome: nome }; });
+        });
+      },
       // Usuário e senha do funcionário (função acesso-funcionario: cria/atualiza o login no Supabase Auth)
       acessoFuncionario: function (corpo) {
         var falha = "Não consegui salvar o acesso. Confira a internet e tente de novo.";
@@ -933,6 +948,14 @@
         return Promise.resolve(/[?&]funcionario=1/.test(location.search) ? { email: "func@demo", nome: "Funcionário (demo)" } : null);
       },
       acessosFuncionarios: function () { return Promise.resolve(ler("acesso_funcionarios")); },
+      baixarCopia: function () {
+        var tabelas = {};
+        Object.keys(localStorage).filter(function (k) { return /^veneza\.demo\./.test(k); }).forEach(function (k) { tabelas[k] = localStorage.getItem(k); });
+        var txt = JSON.stringify({ sistema: "Sistema Veneza (demonstração)", criado_em: new Date().toISOString(), tabelas: tabelas });
+        var resumo = { quando: new Date().toISOString(), origem: "baixada", kb: Math.round(txt.length / 1024), tabelas: Object.keys(tabelas).length, linhas: 0 };
+        var cfg = ler("config")[0] || {}; cfg.copia_ultima = JSON.stringify(resumo); gravar("config", [cfg]);
+        return Promise.resolve({ arquivo: new Blob([txt], { type: "application/json" }), nome: "copia-demonstracao.json" });
+      },
       acessoFuncionario: function (c) {
         var l = ler("acesso_funcionarios"), atual = l.filter(function (x) { return x.funcionario_id === c.funcionario_id; })[0];
         var email = c.usuario + "@func.italods.com.br";

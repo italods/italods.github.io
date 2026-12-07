@@ -287,7 +287,7 @@
     if (aba === "movimentos") listarMovimentosDoDia();
     if (aba === "relatorio" && !relatorioGerado) gerarRelatorio();
     if (aba === "importar") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); }
-    if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); window.AvisosTela.mostrar(); }
+    if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); window.AvisosTela.mostrar(); window.CopiaTela.mostrar(); }
     if (aba === "produtos") window.ImportarCielo.mostrarProdutos();
     if (aba === "vendas") window.VendasTela.mostrar();
     if (aba === "compras") window.ComprasTela.mostrar();
@@ -2024,6 +2024,7 @@
     window.ColetorTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.InventarioTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.AcessoTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
+    window.CopiaTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado });
     window.MapaTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl
     });

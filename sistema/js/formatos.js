@@ -207,6 +207,19 @@
     return null;
   }
 
+  // Cópia de segurança: texto da última cópia (configuracoes.copia_ultima, JSON) e se está atrasada (mais de 8 dias)
+  function situacaoCopia(valor, agora) {
+    var r = null;
+    try { r = valor ? JSON.parse(valor) : null; } catch (e) { r = null; }
+    if (!r || !r.quando) return { texto: "Nenhuma cópia feita ainda.", atrasada: true };
+    var q = new Date(r.quando), dias = Math.floor(((agora || new Date()) - q) / 86400000);
+    var quando = dias <= 0 ? "hoje" : dias === 1 ? "ontem" : "há " + dias + " dias";
+    var dia = q.toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit" });
+    var onde = r.origem === "drive" ? "guardada no Drive" : "baixada neste sistema";
+    return { texto: "Última cópia: " + quando + " (" + dia + "), " + onde + ", " + (r.kb >= 1024 ? (r.kb / 1024).toFixed(1).replace(".", ",") + " MB" : (r.kb || 0) + " KB") + ".",
+      atrasada: dias > 8 };
+  }
+
   return {
     nomeTipo: nomeTipo,
     linhaDiferenca: linhaDiferenca,
@@ -220,6 +233,7 @@
     csvRelatorio: csvRelatorio,
     csvMovimentos: csvMovimentos,
     lerRetornoSenha: lerRetornoSenha,
-    validarNovaSenha: validarNovaSenha
+    validarNovaSenha: validarNovaSenha,
+    situacaoCopia: situacaoCopia
   };
 });

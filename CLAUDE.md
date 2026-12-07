@@ -136,6 +136,10 @@ supabase/inventario.sql ← acesso_funcionarios, inventarios, inventario_itens; 
 supabase/functions/acesso-funcionario/ ← função (Deno, verify_jwt = false; confere autorizado()): cria/atualiza o login do
                       funcionário no Supabase Auth com o e-mail interno <usuario>@func.italods.com.br (já confirmado), troca senha,
                       bloqueia (ban) quando o acesso é desligado e grava acesso_funcionarios
+supabase/functions/copia/ ← cópia de segurança (Deno, verify_jwt = false): todas as tabelas do public (menos segredos_internos,
+                      push_inscricoes, escuta_limites) em .json.gz, pela conexão direta (SUPABASE_DB_URL). Chamada pelo Apps Script
+                      (x-cron, domingo 23h, guarda as 12 últimas em "Cópias do Sistema Veneza" no Drive) ou pelo Italo em
+                      Configurações > "Baixar uma cópia agora" (js/copia-tela.js). Resumo em configuracoes.copia_ultima
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -433,5 +437,5 @@ psql -d teste -f supabase/testes/inventario.test.sql  # idem (inventário rotati
 4. Mudança no banco: atualizar o `.sql` da área (`schema.sql`, `escuta.sql`, `rh.sql` ou `cupons-drive.sql`) de forma que possa
    rodar de novo sem apagar dados (`if not exists`, `add column if not exists`, `create or
    replace`), atualizar os testes SQL e avisar o Italo para colar o arquivo no SQL Editor.
-   Backup: o plano gratuito do Supabase não guarda cópias para baixar; os CSVs do Histórico e das
-   Mensagens servem de cópia manual.
+   Backup: o plano gratuito do Supabase não guarda cópias para baixar; desde dez/2026 a função `copia` guarda uma
+   cópia semanal no Drive da loja (fotos do Storage não entram). Tabela nova entra sozinha na cópia.
