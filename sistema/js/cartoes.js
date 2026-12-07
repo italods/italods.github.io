@@ -78,7 +78,7 @@
     return Promise.all([u.db.listarRecebiveis({ de: de, ate: ate }), u.db.listarTaxas(),
       u.db.listarBanco({ de: de, ate: ate }), u.db.listarCielo({ de: antes, ate: ate })]).then(function (r) {
       taxas = r[1] || [];
-      desenhar(r[0] || [], r[2] || [], r[3] || [], de, ate);
+      desenhar(RC.corrigirPix(r[0] || []), r[2] || [], r[3] || [], de, ate);
     }, function (e) { el.innerHTML = '<p class="msg-erro">Não foi possível carregar (' + esc(e.message) + ").</p>"; });
   }
 
@@ -105,12 +105,19 @@
       }), "tabela-numeros");
 
     var rep = RC.repassePorDia(lanc, banco);
-    html += '<h3 class="mini">Repasse no Banco do Brasil (cartões)</h3>' + tabela(["Dia", "Cielo pagou", "Caiu no BB", ""],
+    html += '<h3 class="mini">Caiu no Banco do Brasil</h3><p class="suave mini">Cartões caem num depósito só ("CIELO S.A"). ' +
+      "O PIX da maquininha cai um por venda, com o seu nome e o CNPJ da loja, e é conferido à parte.</p>" +
+      tabela(["Dia", "Cartões: Cielo pagou / caiu", "PIX: Cielo pagou / caiu", ""],
       rep.map(function (d) {
-        var t = d.situacao === "sem_extrato" ? '<span class="suave">extrato do BB não importado</span>'
-          : d.situacao === "bateu" ? '<span class="msg-ok">bateu</span>'
-          : '<span class="msg-erro">' + (d.diferenca > 0 ? "BB " + brl(d.diferenca) + " a mais" : "faltou " + brl(-d.diferenca)) + "</span>";
-        return "<tr><td>" + esc(u.dataBR(d.data)) + "</td><td>" + brl(d.esperado) + "</td><td>" + (d.recebido ? brl(d.recebido) : "—") + "</td><td>" + t + "</td></tr>";
+        function par(esp, rec) { return esp || rec ? brl(esp) + '<br><small class="suave">' + (rec ? brl(rec) : "—") + "</small>" : "—"; }
+        var partes = [];
+        if (d.situacao === "sem_extrato") partes.push('<span class="suave">extrato do BB não importado</span>');
+        else if (d.situacao === "bateu") partes.push('<span class="msg-ok">bateu</span>');
+        else {
+          if (d.diferenca) partes.push('<span class="msg-erro">cartões: ' + (d.diferenca > 0 ? brl(d.diferenca) + " a mais" : "faltou " + brl(-d.diferenca)) + "</span>");
+          if (d.pixDiferenca) partes.push('<span class="msg-erro">PIX: ' + (d.pixDiferenca > 0 ? brl(d.pixDiferenca) + " a mais" : "faltou " + brl(-d.pixDiferenca)) + "</span>");
+        }
+        return "<tr><td>" + esc(u.dataBR(d.data)) + "</td><td>" + par(d.esperado, d.recebido) + "</td><td>" + par(d.pixEsperado, d.pixRecebido) + "</td><td>" + partes.join("<br>") + "</td></tr>";
       }), "tabela-numeros");
 
     var alertas = s.alertas;

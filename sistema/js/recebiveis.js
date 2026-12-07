@@ -56,12 +56,19 @@
     return n;
   }
 
+  // PIX da maquininha: a Cielo manda bandeira "Pix" e a forma às vezes sem a palavra (linhas antigas ficaram "outro")
+  function ehPix(l) { return !!l && (l.modalidade === "pix" || /pix/i.test(l.bandeira || "")); }
+  function corrigirPix(lista) {
+    return (lista || []).map(function (l) { return l.modalidade !== "pix" && ehPix(l) ? Object.assign({}, l, { modalidade: "pix", parcelas: 1 }) : l; });
+  }
+
   /*
    * Modalidade de uma linha: { modalidade: "debito" | "credito" | "parcelado" | "pix" | "outro", parcelas }
    * "Crédito parcelado loja 01/03" -> parcelado, 3
    */
-  function modalidade(formaOriginal, parcelasColuna) {
+  function modalidade(formaOriginal, parcelasColuna, bandeira) {
     var f = normal(formaOriginal);
+    if (/pix/.test(normal(bandeira))) return { modalidade: "pix", parcelas: 1 };
     var m = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(f);
     var parcelas = m ? +m[2] : (+parcelasColuna || 1);
     if (/pix/.test(f)) return { modalidade: "pix", parcelas: 1 };
@@ -154,7 +161,7 @@
         continue;
       }
       var formaOriginal = campo(c, "forma");
-      var mod = modalidade(formaOriginal, campo(c, "parcelas"));
+      var mod = modalidade(formaOriginal, campo(c, "parcelas"), campo(c, "bandeira"));
       var l = {
         data_pagamento: dp,
         data_prevista: dataIso(campo(c, "data_prevista")) || null,
@@ -218,7 +225,7 @@
 
   // Chave que liga o lançamento à venda (cielo_vendas): PIX pelo TxID, cartão por data + NSU + autorização
   function chaveVenda(x, ehVenda) {
-    var pix = ehVenda ? x.forma === "pix" : x.modalidade === "pix";
+    var pix = ehVenda ? x.forma === "pix" : ehPix(x);
     if (pix) return x.txid ? "pix|" + x.txid : null;
     var data = ehVenda ? x.data : x.data_venda;
     return data && x.nsu ? ["cartao", data, x.nsu.replace(/^0+/, ""), (x.autorizacao || "").replace(/^0+/, "")].join("|") : null;
@@ -265,19 +272,22 @@
    */
   function repassePorDia(lancamentos, bancoLanc) {
     var dias = {};
+    function dia(data) { return dias[data] || (dias[data] = { data: data, esperado: 0, recebido: 0, pixEsperado: 0, pixRecebido: 0, pixQtd: 0 }); }
     (lancamentos || []).forEach(function (l) {
-      if (l.modalidade === "pix") return;
-      var d = dias[l.data_pagamento] || (dias[l.data_pagamento] = { data: l.data_pagamento, esperado: 0, recebido: 0 });
-      d.esperado += l.valor_liquido;
+      var d = dia(l.data_pagamento);
+      if (ehPix(l)) { d.pixEsperado += l.valor_liquido; d.pixQtd++; } else d.esperado += l.valor_liquido;
     });
     (bancoLanc || []).forEach(function (b) {
-      if (b.categoria !== "repasse_cielo" || !dias[b.data]) return;
-      dias[b.data].recebido += b.valor_centavos;
+      if (!dias[b.data]) return;
+      if (b.categoria === "repasse_cielo") dias[b.data].recebido += b.valor_centavos;
+      else if (b.categoria === "pix_maquininha") dias[b.data].pixRecebido += b.valor_centavos;
     });
     return Object.keys(dias).sort().map(function (k) {
       var d = dias[k];
       d.diferenca = d.recebido - d.esperado;
-      d.situacao = !d.recebido ? "sem_extrato" : d.diferenca === 0 ? "bateu" : d.diferenca > 0 ? "sobra" : "falta";
+      d.pixDiferenca = d.pixRecebido - d.pixEsperado;
+      var algum = d.recebido || d.pixRecebido;
+      d.situacao = !algum ? "sem_extrato" : d.diferenca === 0 && d.pixDiferenca === 0 ? "bateu" : d.diferenca + d.pixDiferenca > 0 ? "sobra" : "falta";
       return d;
     });
   }
@@ -301,7 +311,7 @@
 
   return {
     lerTaxa: lerTaxa, mostrarTaxa: mostrarTaxa, mostrarTaxaEfetiva: mostrarTaxaEfetiva, bandeiraNormal: bandeiraNormal,
-    modalidade: modalidade, taxaContratada: taxaContratada, valorTaxa: valorTaxa,
+    modalidade: modalidade, ehPix: ehPix, corrigirPix: corrigirPix, taxaContratada: taxaContratada, valorTaxa: valorTaxa,
     lerCsv: lerCsv, conferirTotalizador: conferirTotalizador, conferirLancamento: conferirLancamento,
     chaveVenda: chaveVenda, vendasSemPagamento: vendasSemPagamento, repassePorDia: repassePorDia, resumo: resumo
   };

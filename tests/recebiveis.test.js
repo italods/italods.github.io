@@ -123,11 +123,30 @@ test("repasse no BB por dia (cartões; PIX cai separado)", () => {
   const r = RC.lerCsv(CSV);
   const esperado = 99130 + 2958 + 3 * 9488 + 4820;
   const sem = RC.repassePorDia(r.lancamentos, []);
-  assert.deepEqual(sem, [{ data: "2027-01-18", esperado, recebido: 0, diferenca: -esperado, situacao: "sem_extrato" }]);
+  assert.equal(sem.length, 1);
+  assert.equal(sem[0].esperado, esperado);
+  assert.equal(sem[0].situacao, "sem_extrato");
+  assert.equal(sem[0].pixQtd, 1);
   const bb = [{ data: "2027-01-18", categoria: "repasse_cielo", valor_centavos: esperado }, { data: "2027-01-18", categoria: "pix_maquininha", valor_centavos: 4182 }];
+  const pixLiq = sem[0].pixEsperado;
+  bb[1].valor_centavos = pixLiq;
   assert.equal(RC.repassePorDia(r.lancamentos, bb)[0].situacao, "bateu");
+  bb[1].valor_centavos = pixLiq - 50;
+  assert.equal(RC.repassePorDia(r.lancamentos, bb)[0].pixDiferenca, -50);
+  bb[1].valor_centavos = pixLiq;
   bb[0].valor_centavos -= 100;
   assert.equal(RC.repassePorDia(r.lancamentos, bb)[0].diferenca, -100);
+});
+
+test("PIX com bandeira Pix e forma sem a palavra (como vem da Cielo)", () => {
+  assert.equal(RC.modalidade("Outros", 1, "Pix").modalidade, "pix");
+  assert.equal(RC.modalidade("Débito", 1, "Visa").modalidade, "debito");
+  const l = RC.corrigirPix([{ modalidade: "outro", bandeira: "Pix", valor_liquido: 1000, data_pagamento: "2027-01-18" }]);
+  assert.equal(l[0].modalidade, "pix");
+  const d = RC.repassePorDia([{ modalidade: "outro", bandeira: "Pix", valor_liquido: 1000, data_pagamento: "2027-01-18" },
+    { modalidade: "debito", bandeira: "Visa", valor_liquido: 5000, data_pagamento: "2027-01-18" }],
+    [{ data: "2027-01-18", categoria: "repasse_cielo", valor_centavos: 5000 }, { data: "2027-01-18", categoria: "pix_maquininha", valor_centavos: 1000 }]);
+  assert.equal(d[0].situacao, "bateu", "o PIX não entra no repasse dos cartões");
 });
 
 test("arquivo que não é de recebíveis", () => {
