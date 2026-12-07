@@ -100,6 +100,80 @@
     return Math.max(1, Math.min(4, Math.ceil(valor * 4 / maior)));
   }
 
+
+  // ---------------------------------------------------------------- módulos e prateleiras
+  // Cada lado tem "modulos" (1 = o mais perto da entrada) e "prateleiras" por módulo (1 = a de cima), mais a base (0, no
+  // chão) se "base" não for false. "excecoes" = {"12": 5}: módulo com outro número de prateleiras.
+  function prateleirasDoModulo(an, m) {
+    var e = an && an.excecoes && an.excecoes[String(m)];
+    if (e != null && e !== "" && !isNaN(e)) return Math.max(0, Math.min(20, Number(e)));
+    return an && an.prateleiras ? Number(an.prateleiras) : 0;
+  }
+  function temBase(an) { return !an || an.base !== false; }
+  function nomePrateleira(p, curto) { return p === 0 ? "Base" : (curto ? "P" : "Prateleira ") + p; }
+  function nomePosicao(m, p) { return "Módulo " + m + " · " + nomePrateleira(p); }
+  function existe(an, m, p) {
+    var mods = an && an.modulos ? Number(an.modulos) : 0;
+    if (!(m >= 1 && m <= mods)) return false;
+    return p === 0 ? temBase(an) : p >= 1 && p <= prateleirasDoModulo(an, m);
+  }
+
+  /*
+   * A "frente" de um lado: linhas = prateleiras de cima para baixo (1..maior, depois a base), colunas = módulos.
+   * produtos = [{codigo, modulo, prateleira, total_centavos}]. Cada célula: {m, p, existe, produtos, vendidos, total, nivel}.
+   * semPosicao = produtos do lado ainda sem prateleira.
+   */
+  function frente(an, produtos) {
+    var mods = an && an.modulos ? Number(an.modulos) : 0, maior = 0, linhas = [], cel = {}, sem = { produtos: 0, total: 0 };
+    for (var m = 1; m <= mods; m++) maior = Math.max(maior, prateleirasDoModulo(an, m));
+    for (var p = 1; p <= maior; p++) linhas.push(p);
+    if (mods && temBase(an)) linhas.push(0);
+    (produtos || []).forEach(function (x) {
+      var t = Number(x.total_centavos) || 0;
+      if (x.modulo == null || !existe(an, Number(x.modulo), Number(x.prateleira))) { sem.produtos++; sem.total += t; return; }
+      var k = x.modulo + "|" + x.prateleira, c = cel[k] || (cel[k] = { produtos: 0, vendidos: 0, total: 0 });
+      c.produtos++; c.total += t; if (x.total_centavos != null) c.vendidos++;
+    });
+    var topo = 0;
+    Object.keys(cel).forEach(function (k) { topo = Math.max(topo, cel[k].total); });
+    var grade = linhas.map(function (p) {
+      var cols = [];
+      for (var m = 1; m <= mods; m++) {
+        var c = cel[m + "|" + p] || { produtos: 0, vendidos: 0, total: 0 };
+        cols.push({ m: m, p: p, existe: existe(an, m, p), produtos: c.produtos, vendidos: c.vendidos, total: c.total,
+          nivel: !c.produtos ? 0 : c.total ? nivel(c.total, topo) : "ligado" });
+      }
+      return { p: p, nome: nomePrateleira(p, true), celulas: cols };
+    });
+    return { modulos: mods, linhas: grade, semPosicao: sem };
+  }
+
+  // Prateleira vizinha: dir = "cima", "baixo", "esquerda" (módulo anterior) ou "direita". null = não tem.
+  function vizinha(an, m, p, dir) {
+    var ordem = function (mod) { var l = []; for (var i = 1; i <= prateleirasDoModulo(an, mod); i++) l.push(i); if (temBase(an)) l.push(0); return l; };
+    if (dir === "cima" || dir === "baixo") {
+      var l = ordem(m), i = l.indexOf(p) + (dir === "cima" ? -1 : 1);
+      return i >= 0 && i < l.length ? { m: m, p: l[i] } : null;
+    }
+    var m2 = m + (dir === "esquerda" ? -1 : 1);
+    if (!(m2 >= 1 && m2 <= Number(an && an.modulos || 0))) return null;
+    if (existe(an, m2, p)) return { m: m2, p: p };
+    var l2 = ordem(m2);   // o módulo do lado tem menos prateleiras: vai para a mais baixa antes da base
+    var semBase = l2.filter(function (x) { return x !== 0; });
+    return { m: m2, p: p === 0 ? (l2.length ? l2[l2.length - 1] : 0) : semBase.length ? semBase[semBase.length - 1] : 0 };
+  }
+
+  // Exceções digitadas na tela: [{modulo, prateleiras}] → {"12": 5}, ignorando módulo fora do lado e o igual ao padrão
+  function excecoesDe(linhas, modulos, padrao) {
+    var r = {};
+    (linhas || []).forEach(function (x) {
+      var m = parseInt(x.modulo, 10), n = parseInt(x.prateleiras, 10);
+      if (!(m >= 1 && m <= modulos) || isNaN(n) || n < 0 || n > 20 || n === Number(padrao || 0)) return;
+      r[String(m)] = n;
+    });
+    return r;
+  }
+
   function escXml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
   /*
@@ -146,6 +220,8 @@
 
   return {
     LARGURA: LARGURA, FUNDO: FUNDO, PECAS: PECAS, LETRA: LETRA,
-    locais: locais, local: local, retangulos: retangulos, vendasPorLocal: vendasPorLocal, nivel: nivel, svg: svg
+    locais: locais, local: local, retangulos: retangulos, vendasPorLocal: vendasPorLocal, nivel: nivel, svg: svg,
+    prateleirasDoModulo: prateleirasDoModulo, temBase: temBase, nomePrateleira: nomePrateleira, nomePosicao: nomePosicao, existe: existe,
+    frente: frente, vizinha: vizinha, excecoesDe: excecoesDe
   };
 });

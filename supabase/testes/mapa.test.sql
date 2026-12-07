@@ -35,6 +35,17 @@ select pg_temp.ok((select vendidos from mapa_vendas('2026-11-01') where local = 
 select pg_temp.ok((select lucro_centavos from mapa_vendas('2026-11-01') where local = 'G2-b') = 0, 'sem custo não soma lucro');
 select pg_temp.ok((select array_agg(codigo) from mapa_produtos_do_local('G1-a', '2026-11-01')) = array[101, 102], 'produtos do lugar, mais vendido primeiro');
 
+-- módulos e prateleiras
+update mapa_locais set modulos = 12, prateleiras = 7, excecoes = '{"12": 5}' where id = 'G1-a';
+select pg_temp.ok((select base from mapa_locais where id = 'G1-a'), 'base ligada por padrão');
+select pg_temp.espera_erro($q$update mapa_locais set excecoes = '[1]' where id = 'G1-a'$q$, 'check');
+update mapa_produtos set modulo = 3, prateleira = 2 where codigo = 101 and local = 'G1-a';
+update mapa_produtos set modulo = 3, prateleira = 0 where codigo = 102 and local = 'G1-a';
+select pg_temp.espera_erro($q$update mapa_produtos set modulo = 3, prateleira = null where codigo = 102 and local = 'G1-a'$q$, 'mapa_produtos_posicao_inteira');
+select pg_temp.espera_erro($q$update mapa_produtos set modulo = 0, prateleira = 1 where codigo = 102 and local = 'G1-a'$q$, 'check');
+select pg_temp.ok((select prateleira from mapa_produtos_do_local('G1-a', '2026-11-01') where codigo = 102) = 0, 'base = prateleira 0');
+select pg_temp.ok((select modulo from mapa_produtos_do_local('G1-a', '2026-11-01') where codigo = 101) = 3, 'devolve o módulo');
+
 set request.jwt.claims = '{"email":"intruso@x.com"}';
 select pg_temp.ok((select count(*) from mapa_produtos) = 0, 'intruso não lê');
 select pg_temp.espera_erro($q$insert into mapa_locais (id) values ('G3-a')$q$, 'row-level security');

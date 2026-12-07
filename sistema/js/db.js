@@ -352,12 +352,13 @@
       },
       // Mapa da loja: anotações de cada lugar, produtos ligados e vendas por lugar
       mapaLocais: function () {
-        return cliente.from("mapa_locais").select("id, setor, prateleiras, observacao")
+        return cliente.from("mapa_locais").select("*")
           .then(resultado("carregar o mapa"), falhaRede("carregar o mapa"));
       },
       salvarMapaLocal: function (l) {
-        return cliente.from("mapa_locais").upsert({ id: l.id, setor: l.setor || "", prateleiras: l.prateleiras == null ? null : l.prateleiras,
-          observacao: l.observacao || "" }, { onConflict: "id" }).then(resultado("salvar o lugar"), falhaRede("salvar o lugar"));
+        var linha = { id: l.id, setor: l.setor || "", prateleiras: l.prateleiras == null ? null : l.prateleiras, observacao: l.observacao || "" };
+        if ("modulos" in l) { linha.modulos = l.modulos; linha.base = l.base !== false; linha.excecoes = l.excecoes || {}; }
+        return cliente.from("mapa_locais").upsert(linha, { onConflict: "id" }).then(resultado("salvar o lugar"), falhaRede("salvar o lugar"));
       },
       mapaVendas: function (mes) {
         return cliente.rpc("mapa_vendas", { p_mes: mes || "1900-01-01" }).then(resultado("carregar as vendas do mapa"), falhaRede("carregar as vendas do mapa"));
@@ -373,6 +374,17 @@
           return p.then(function () {
             return cliente.from("mapa_produtos").upsert(lote.map(function (c) { return { codigo: c, local: local }; }),
               { onConflict: "codigo,local", ignoreDuplicates: true }).then(resultado(acao), falhaRede(acao));
+          });
+        }, Promise.resolve());
+      },
+      // Põe produtos numa prateleira do lugar (liga se ainda não estavam; modulo/prateleira null = tira da prateleira)
+      posicionarProdutos: function (local, codigos, modulo, prateleira) {
+        var acao = "colocar os produtos na prateleira", lotes = [];
+        for (var i = 0; i < codigos.length; i += 500) lotes.push(codigos.slice(i, i + 500));
+        return lotes.reduce(function (p, lote) {
+          return p.then(function () {
+            return cliente.from("mapa_produtos").upsert(lote.map(function (c) { return { codigo: c, local: local, modulo: modulo, prateleira: prateleira }; }),
+              { onConflict: "codigo,local" }).then(resultado(acao), falhaRede(acao));
           });
         }, Promise.resolve());
       },
@@ -742,7 +754,8 @@
       mapaLocais: function () { return Promise.resolve(ler("mapa_locais")); },
       salvarMapaLocal: function (l) {
         var lista = ler("mapa_locais").filter(function (x) { return x.id !== l.id; });
-        lista.push({ id: l.id, setor: l.setor || "", prateleiras: l.prateleiras, observacao: l.observacao || "" });
+        lista.push({ id: l.id, setor: l.setor || "", prateleiras: l.prateleiras, observacao: l.observacao || "",
+          modulos: l.modulos == null ? null : l.modulos, base: l.base !== false, excecoes: l.excecoes || {} });
         gravar("mapa_locais", lista);
         return Promise.resolve(null);
       },
@@ -763,7 +776,8 @@
           var p = produtosDemo[g.codigo], v = porCod[g.codigo] || {};
           return { codigo: p.codigo, descricao: p.descricao, unidade: p.unidade, preco_centavos: p.preco_centavos, estoque: p.estoque,
             quantidade: v.quantidade == null ? null : v.quantidade, total_centavos: v.total_centavos == null ? null : v.total_centavos,
-            lucro_centavos: v.lucro_centavos == null ? null : v.lucro_centavos, classe: v.classe || null };
+            lucro_centavos: v.lucro_centavos == null ? null : v.lucro_centavos, classe: v.classe || null,
+            modulo: g.modulo == null ? null : g.modulo, prateleira: g.prateleira == null ? null : g.prateleira };
         });
         l.sort(function (a, b) { return (b.total_centavos || 0) - (a.total_centavos || 0) || a.descricao.localeCompare(b.descricao); });
         return Promise.resolve(l);
@@ -772,6 +786,16 @@
         var lista = ler("mapa_produtos"), tem = {};
         lista.forEach(function (g) { tem[g.codigo + "|" + g.local] = true; });
         codigos.forEach(function (c) { if (!tem[c + "|" + local]) lista.push({ codigo: c, local: local }); });
+        gravar("mapa_produtos", lista);
+        return Promise.resolve(null);
+      },
+      posicionarProdutos: function (local, codigos, modulo, prateleira) {
+        var lista = ler("mapa_produtos"), tem = {};
+        lista.forEach(function (g) { if (g.local === local) tem[g.codigo] = g; });
+        codigos.forEach(function (c) {
+          if (tem[c]) { tem[c].modulo = modulo; tem[c].prateleira = prateleira; }
+          else lista.push({ codigo: c, local: local, modulo: modulo, prateleira: prateleira });
+        });
         gravar("mapa_produtos", lista);
         return Promise.resolve(null);
       },

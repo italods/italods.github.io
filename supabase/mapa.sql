@@ -25,6 +25,21 @@ create table if not exists public.mapa_produtos (
 );
 create index if not exists mapa_produtos_local on public.mapa_produtos (local);
 
+-- Módulos e prateleiras (dez/2026). Cada lado da gôndola é dividido em módulos (1 = o mais perto da entrada) e cada
+-- módulo em prateleiras (1 = a de cima; 0 = a base, no chão). "prateleiras" = quantas cada módulo tem, sem a base;
+-- "excecoes" = módulos diferentes, {"12": 5}. O produto pode estar no lado sem prateleira (modulo/prateleira null).
+alter table public.mapa_locais add column if not exists modulos smallint check (modulos is null or modulos between 0 and 40);
+alter table public.mapa_locais add column if not exists base boolean not null default true;
+alter table public.mapa_locais add column if not exists excecoes jsonb not null default '{}'::jsonb
+  check (jsonb_typeof(excecoes) = 'object');
+alter table public.mapa_produtos add column if not exists modulo smallint check (modulo is null or modulo between 1 and 40);
+alter table public.mapa_produtos add column if not exists prateleira smallint check (prateleira is null or prateleira between 0 and 20);
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mapa_produtos_posicao_inteira') then
+    alter table public.mapa_produtos add constraint mapa_produtos_posicao_inteira check ((modulo is null) = (prateleira is null));
+  end if;
+end $$;
+
 create or replace function public.mapa_marcar_edicao()
 returns trigger
 language plpgsql
@@ -68,23 +83,25 @@ $$;
 revoke all on function public.mapa_vendas(date) from anon, public;
 grant execute on function public.mapa_vendas(date) to authenticated;
 
--- Produtos de um lugar com as vendas do mês (maior venda primeiro)
+-- Produtos de um lugar com as vendas do mês (maior venda primeiro) e a posição (módulo/prateleira)
+drop function if exists public.mapa_produtos_do_local(text, date);
 create or replace function public.mapa_produtos_do_local(p_local text, p_mes date)
 returns table (codigo integer, descricao text, unidade text, preco_centavos bigint, estoque numeric,
-               quantidade numeric, total_centavos bigint, lucro_centavos bigint, classe char(1))
+               quantidade numeric, total_centavos bigint, lucro_centavos bigint, classe char(1),
+               modulo smallint, prateleira smallint)
 language sql
 stable
 security invoker
 set search_path = public
 as $$
   select p.codigo, p.descricao, p.unidade, p.preco_centavos, p.estoque,
-         v.quantidade, v.total_centavos, v.lucro_centavos, v.classe
+         v.quantidade, v.total_centavos, v.lucro_centavos, v.classe, m.modulo, m.prateleira
   from public.mapa_produtos m
   join public.produtos p on p.codigo = m.codigo
   left join public.vendas_mensais v on v.codigo = m.codigo and v.mes = p_mes
   where m.local = p_local
   order by coalesce(v.total_centavos, 0) desc, p.descricao
-  limit 500;
+  limit 3000;
 $$;
 revoke all on function public.mapa_produtos_do_local(text, date) from anon, public;
 grant execute on function public.mapa_produtos_do_local(text, date) to authenticated;

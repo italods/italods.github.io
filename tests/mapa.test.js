@@ -50,3 +50,39 @@ test("SVG em pé e deitado, com o lugar selecionado e a cor", () => {
   assert.equal((s.match(/data-local=/g) || []).length, M.locais().length);
   assert.match(M.svg({ deitado: true }), /ENTRADA/);
 });
+
+test("módulos e prateleiras: frente do lado (P1 em cima, base no chão, exceção por módulo)", () => {
+  const an = { modulos: 12, prateleiras: 7, base: true, excecoes: { 12: 5 } };
+  assert.equal(M.prateleirasDoModulo(an, 3), 7);
+  assert.equal(M.prateleirasDoModulo(an, 12), 5);
+  assert.ok(M.existe(an, 12, 0) && M.existe(an, 12, 5) && !M.existe(an, 12, 6) && !M.existe(an, 13, 1));
+  assert.equal(M.nomePosicao(3, 0), "Módulo 3 · Base");
+  assert.equal(M.nomePrateleira(2, true), "P2");
+  const f = M.frente(an, [
+    { codigo: 1, modulo: 3, prateleira: 2, total_centavos: 1000 },
+    { codigo: 2, modulo: 3, prateleira: 2, total_centavos: null },
+    { codigo: 3, modulo: 1, prateleira: 0, total_centavos: 250 },
+    { codigo: 4, modulo: null, prateleira: null, total_centavos: 90 },
+    { codigo: 5, modulo: 12, prateleira: 7, total_centavos: 10 }   // prateleira que deixou de existir: volta a "sem prateleira"
+  ]);
+  assert.deepEqual(f.linhas.map((l) => l.nome), ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "Base"]);
+  assert.equal(f.linhas[0].celulas.length, 12);
+  const c = f.linhas[1].celulas[2];
+  assert.deepEqual([c.m, c.p, c.produtos, c.vendidos, c.total, c.nivel], [3, 2, 2, 1, 1000, 4]);
+  assert.equal(f.linhas[7].celulas[0].nivel, 1);
+  assert.equal(f.linhas[6].celulas[11].existe, false);   // módulo 12 só tem 5
+  assert.deepEqual(f.semPosicao, { produtos: 2, total: 100 });
+  assert.equal(M.frente({ modulos: 2, prateleiras: 3, base: false }, []).linhas.length, 3);
+  assert.equal(M.frente({}, []).modulos, 0);
+});
+
+test("prateleira vizinha e exceções digitadas", () => {
+  const an = { modulos: 12, prateleiras: 7, excecoes: { 12: 5 } };
+  assert.deepEqual(M.vizinha(an, 3, 1, "cima"), null);
+  assert.deepEqual(M.vizinha(an, 3, 7, "baixo"), { m: 3, p: 0 });
+  assert.deepEqual(M.vizinha(an, 3, 0, "cima"), { m: 3, p: 7 });
+  assert.deepEqual(M.vizinha(an, 1, 2, "esquerda"), null);
+  assert.deepEqual(M.vizinha(an, 11, 7, "direita"), { m: 12, p: 5 });
+  assert.deepEqual(M.vizinha(an, 11, 0, "direita"), { m: 12, p: 0 });
+  assert.deepEqual(M.excecoesDe([{ modulo: "12", prateleiras: "5" }, { modulo: "13", prateleiras: "4" }, { modulo: "2", prateleiras: "7" }, { modulo: "", prateleiras: "" }], 12, 7), { 12: 5 });
+});

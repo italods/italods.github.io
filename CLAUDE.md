@@ -115,7 +115,8 @@ supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada us
                       chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função vendas_parados (com estoque e sem venda no mês)
-supabase/mapa.sql ← mapa_locais (setor, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar) e as funções
+supabase/mapa.sql ← mapa_locais (setor, módulos, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar, com
+                      módulo e prateleira) e as funções
                       mapa_vendas e mapa_produtos_do_local (rodar depois do vendas.sql)
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
@@ -280,7 +281,11 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   (`mapa_produtos`; busca + "Ligar os N encontrados"). As cores são as vendas do mês dos produtos ligados (4 níveis pelo maior
   lugar; tracejado = tem produtos e não vendeu). **Fotos** (dez/2026): no lugar, "Fotografar a prateleira" (texto das
   etiquetas + códigos de barras, lido no aparelho, a foto não é enviada nem guardada) ou "Bipar os produtos" (câmera ao vivo);
-  nada é ligado sem o Italo confirmar. Depois: mapa de calor por câmera. A ficha do produto
+  nada é ligado sem o Italo confirmar. **Módulos e prateleiras** (dez/2026): em "Ajustar este lado" o Italo diz quantos módulos
+  (M1 = o mais perto da entrada, escolha dele), quantas prateleiras por módulo (P1 = a de cima; 0 = Base, no chão) e os módulos
+  diferentes (`mapa_locais.modulos/base/excecoes`). A "frente" (`Mapa.frente`) mostra módulos × prateleiras com a cor das vendas;
+  tocar numa abre os produtos dela (`mapa_produtos.modulo/prateleira`, null = no lado sem prateleira), as vizinhas e
+  foto/bipar/busca que já põem ali (`db.posicionarProdutos`). Depois: mapa de calor por câmera. A ficha do produto
   ficou para o fim (pedido do Italo).
 
 ### RH

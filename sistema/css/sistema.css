@@ -1135,6 +1135,7 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .mapa-legenda i { width: 22px; height: 14px; border-radius: 3px; border: 1px solid var(--borda-forte); }
 .mapa-legenda span { margin: 0 4px; }
 .mapa-layout { display: grid; gap: 12px; }
+.mapa-layout > * { min-width: 0; }
 .mapa-planta { padding: 8px; overflow: hidden; }
 .mapa-painel-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .mapa-painel-topo h2 { margin: 0; font-size: 1.15rem; }
@@ -1240,3 +1241,27 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
   .quadro-escala th[scope="row"] { max-width: 52px; overflow: hidden; text-overflow: ellipsis; }
   .q-dia { font-size: .6875rem; }
 }
+
+/* Mapa: frente do lado (módulos × prateleiras) */
+.frente-rolar { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 2px 4px 6px; }
+.frente { border-collapse: separate; border-spacing: 3px; font-size: .75rem; }
+.frente th { color: var(--suave); font-weight: 700; padding: 0 2px; text-align: center; white-space: nowrap; }
+.frente tbody th { text-align: right; padding-right: 4px; }
+.frente td { padding: 0; }
+.frente-cel { width: 100%; min-width: 40px; height: 34px; border-radius: 6px; border: 1px solid var(--borda-forte); background: var(--superficie-2);
+  color: var(--texto); font: inherit; font-weight: 800; cursor: pointer; display: block; }
+.frente-cel.nivel-ligado { background: var(--superficie); border: 1px dashed var(--primaria); }
+.frente-cel.nivel-1 { background: color-mix(in srgb, var(--primaria) 20%, var(--superficie)); }
+.frente-cel.nivel-2 { background: color-mix(in srgb, var(--primaria) 42%, var(--superficie)); }
+.frente-cel.nivel-3 { background: color-mix(in srgb, var(--primaria) 66%, var(--superficie)); color: var(--primaria-texto); }
+.frente-cel.nivel-4 { background: color-mix(in srgb, var(--primaria) 92%, var(--superficie)); color: var(--primaria-texto); }
+.frente-cel.selecionado { outline: 3px solid var(--texto); outline-offset: 1px; }
+.frente-cel:focus-visible { outline: 3px solid var(--primaria); outline-offset: 1px; }
+.frente-nao { background: transparent; }
+.frente-nota { margin-top: 2px; }
+.botao-texto { background: none; border: 0; padding: 0; color: var(--primaria); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.mapa-cel-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; border-top: 1px solid var(--borda); padding-top: 12px; }
+.mapa-cel-topo h3 { margin: 0; font-size: 1.05rem; }
+.mapa-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0 12px; }
+.mapa-nav .botao { min-height: 44px; padding: 4px; font-size: .82rem; }
+.mapa-excecao { margin-bottom: 0; }

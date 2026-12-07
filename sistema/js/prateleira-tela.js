@@ -8,7 +8,7 @@
   "use strict";
   var P = window.Prateleira;
   var u = null, indice = null, carregandoIndice = null, detector = null;
-  var estado = { local: null, sugestoes: [], marcados: {}, bipados: [], desconhecidos: [], aoLigar: null };
+  var estado = { local: null, pos: null, sugestoes: [], marcados: {}, bipados: [], desconhecidos: [], aoLigar: null };
   var video = null, fluxo = null, rodando = false, ultimo = {};
   var FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"];
   var POLYFILL = "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/es/ponyfill.js/+esm";
@@ -44,8 +44,9 @@
   }
 
   // ---------------------------------------------------------------- foto
-  function lerFotos(arquivos, local, aoLigar) {
-    estado.local = local; estado.aoLigar = aoLigar; estado.sugestoes = []; estado.marcados = {};
+  // pos = {modulo, prateleira}: liga direto naquela prateleira (opcional)
+  function lerFotos(arquivos, local, aoLigar, pos) {
+    estado.local = local; estado.pos = pos || null; estado.aoLigar = aoLigar; estado.sugestoes = []; estado.marcados = {};
     $("prateleira-titulo").textContent = "Produtos na foto";
     corpo('<p class="vazio" id="prateleira-progresso">Preparando…</p>');
     abrirJanela();
@@ -89,8 +90,8 @@
   }
 
   // ---------------------------------------------------------------- bipar
-  function bipar(local, aoLigar) {
-    estado.local = local; estado.aoLigar = aoLigar; estado.bipados = []; estado.desconhecidos = []; ultimo = {};
+  function bipar(local, aoLigar, pos) {
+    estado.local = local; estado.pos = pos || null; estado.aoLigar = aoLigar; estado.bipados = []; estado.desconhecidos = []; ultimo = {};
     $("prateleira-titulo").textContent = "Bipar os produtos";
     corpo('<p class="vazio" id="prateleira-progresso">Abrindo a câmera…</p>');
     abrirJanela();
@@ -160,7 +161,8 @@
   function ligar(codigos, botao) {
     if (!codigos.length) return;
     u.ocupado(botao, true, "Ligando…");
-    u.db.ligarProdutos(estado.local, codigos).then(function () {
+    (estado.pos ? u.db.posicionarProdutos(estado.local, codigos, estado.pos.modulo, estado.pos.prateleira)
+      : u.db.ligarProdutos(estado.local, codigos)).then(function () {
       u.toast(numeroBR(codigos.length) + (codigos.length === 1 ? " produto ligado." : " produtos ligados."));
       fecharJanela();
       if (estado.aoLigar) estado.aoLigar();
