@@ -111,7 +111,7 @@
     var h = desligado ? { texto: "Desligado", tipo: "fora" } : RF.hojeDoFuncionario(ctx(), f, hoje());
     if (!desligado && f.desligamento) h = { texto: "Sai em " + u.dataBR(f.desligamento).slice(0, 5), tipo: "ausente" };
     var sub = [f.funcao, t ? t.nome : "sem turma"].filter(Boolean).join(" · ");
-    return '<button type="button" class="pessoa' + (pessoaId === f.id ? " aberta" : "") + '" data-func="' + esc(f.id) + '" aria-expanded="' + (pessoaId === f.id) + '">' +
+    return '<button type="button" class="pessoa' + (pessoaId === f.id ? " aberta" : "") + '" data-func="' + esc(f.id) + '" aria-haspopup="dialog">' +
       '<span class="pessoa-av">' + esc(RF.iniciais(f.nome)) + "</span>" +
       '<span class="pessoa-texto"><strong>' + esc(f.nome) + "</strong><span>" + esc(sub) + "</span></span>" +
       '<span class="etiqueta pessoa-hoje ' + h.tipo + '">' + esc(h.texto) + "</span></button>";
@@ -133,7 +133,7 @@
     desenharPessoa();
     desenharDiaPessoas();
     desenharMesPessoas(at);
-    if (fichaId === null) $("rh-ficha").hidden = true;
+    if (fichaId === null) $("rh-ficha-veu").hidden = true;
   }
 
   // Aba Pessoas (modelo B): barra da semana, quem está na loja no dia e quadro do mês
@@ -187,29 +187,74 @@
       '<div class="acoes"><a class="botao" href="#rh-resumo">Resumo para o contador</a><a class="botao" href="#rh-escala">Escala da semana</a></div>';
   }
 
-  // Painel da pessoa tocada: atalhos e o resumo dela
+  // Janela da pessoa (modelo A, dez/2026): tudo numa folha só, lápis no canto para editar
   function desenharPessoa() {
-    var el = $("rh-pessoa"), f = pessoaId ? funcionario(pessoaId) : null;
-    if (!f) { el.hidden = true; el.innerHTML = ""; return; }
-    var r = RF.resumoPessoa(ctx(), f, hoje());
+    var el = $("rh-pessoa"), veu = $("rh-pessoa-veu"), f = pessoaId ? funcionario(pessoaId) : null;
+    if (!f) { veu.hidden = true; el.innerHTML = ""; travarFundo(); return; }
+    var c = ctx(), h = hoje(), r = RF.resumoPessoa(c, f, h), t = turma(f.turma);
+    var desligado = f.desligamento && f.desligamento < h;
+    var hj = desligado ? { texto: "Desligado", tipo: "fora" } : RF.hojeDoFuncionario(c, f, h);
     var banco = (r.banco > 0 ? "+" : r.banco < 0 ? "−" : "") + RH.horas(Math.abs(r.banco));
-    function linha(rot, val, alerta, link) {
-      return '<a class="linha-info" href="' + link + '"><span>' + esc(rot) + '</span><strong' + (alerta ? ' class="cor-falta"' : "") + ">" + esc(val) + "</strong></a>";
+    function linha(rot, val, cls, link) {
+      if (val == null || val === "") return "";
+      var dentro = "<span>" + esc(rot) + '</span><strong' + (cls ? ' class="' + cls + '"' : "") + ">" + val + "</strong>";
+      return link ? '<a class="linha-info" href="' + link + '">' + dentro + "</a>" : '<div class="linha-info">' + dentro + "</div>";
     }
-    el.hidden = false;
-    el.innerHTML = '<div class="pessoa-topo"><h2>' + esc(f.nome) + '</h2><button type="button" class="botao fantasma pequeno" data-fechar-pessoa aria-label="Fechar">×</button></div>' +
-      '<div class="pessoa-atalhos">' +
-      '<button type="button" class="botao primario" data-lancar="' + esc(f.id) + '">Lançar falta, folga…</button>' +
-      '<button type="button" class="botao" data-ficha="' + esc(f.id) + '">Ficha completa</button></div>' +
-      linha("Faltas neste mês", String(r.faltas), r.faltas > 0, "#rh-resumo") +
-      linha("Atestados neste mês", String(r.atestados), false, "#rh-resumo") +
-      linha("Folgas neste mês", String(r.folgas), false, "#rh-resumo") +
-      linha("Banco de horas", banco, false, "#rh-banco") +
-      linha("Férias", r.ferias, r.feriasAlerta, "#rh-ferias") +
-      linha("Exame (ASO)", r.exame, r.exameAlerta, "#rh-saude") +
-      '<div id="rh-acesso" class="acesso-bloco"></div>';
+    function num(v, rot, ruim) { return '<div class="rh-num"><b' + (ruim ? ' class="cor-falta"' : "") + ">" + esc(v) + "</b><span>" + esc(rot) + "</span></div>"; }
+    var tel = String(f.telefone || "").replace(/\D/g, "");
+    var zap = tel.length >= 10 ? "https://wa.me/" + (tel.length <= 11 ? "55" : "") + tel : "";
+    var ocs = d.ocorrencias.filter(function (o) { return o.funcionario === f.id; })
+      .sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
+    var tempo = RH.tempoDeCasa(f.admissao, h);
+    var dinheiro = function (v) { return v != null && v !== "" && +v ? esc(u.brl(+v)) : ""; };
+
+    var html = '<div class="rh-janela-topo"><span class="pessoa-av">' + esc(RF.iniciais(f.nome)) + '</span><div class="rh-janela-nome"><h2>' + esc(f.nome) + "</h2><span>" +
+      esc([f.funcao, t ? t.nome : "sem turma"].filter(Boolean).join(" · ")) + '</span></div>' +
+      '<button type="button" class="botao rh-ic" data-ficha="' + esc(f.id) + '" aria-label="Editar os dados de ' + esc(primeiroNome(f.nome)) + '" title="Editar">' +
+      '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>' +
+      '<button type="button" class="botao rh-ic" data-fechar-pessoa aria-label="Fechar" title="Fechar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
+    html += '<div class="rh-janela-atalhos">' +
+      (desligado ? "" : '<button type="button" class="botao primario" data-lancar="' + esc(f.id) + '">Lançar</button>') +
+      (zap ? '<a class="botao" href="' + esc(zap) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
+      '<a class="botao" href="#rh-escala">Escala</a></div>';
+    html += '<div class="rh-nums">' + num(r.faltas, "faltas", r.faltas > 0) + num(r.atestados, "atestados") + num(r.folgas, "folgas") + num(banco, "banco", r.banco < 0) + "</div>" +
+      '<p class="suave mini rh-nums-nota">Neste mês</p>';
+    html += '<div class="rh-cartao">' +
+      linha("Hoje", esc(hj.texto), hj.tipo === "ausente" ? "cor-falta" : "") +
+      linha("Férias", esc(r.ferias), r.feriasAlerta ? "cor-falta" : "", "#rh-ferias") +
+      linha("Exame (ASO)", esc(r.exame), r.exameAlerta ? "cor-falta" : "", "#rh-saude") + "</div>";
+    html += '<h3 class="rh-sec">Lançado</h3><div class="rh-cartao">' + (ocs.length ? '<ul class="rh-tl">' + ocs.slice(0, 8).map(function (o) {
+      var det = o.tipo === "atestado" || o.tipo === "suspensao" ? (+o.dias || 1) + (+o.dias > 1 ? " dias" : " dia") :
+        o.tipo === "falta" ? (o.justificada ? "justificada" : "sem justificativa") : o.banco ? "banco de horas" : "";
+      return "<li><time>" + esc(u.dataBR(o.data).slice(0, 5)) + (o.data.slice(0, 4) !== h.slice(0, 4) ? "/" + o.data.slice(2, 4) : "") + "</time><span><strong>" +
+        esc(NOMES_TIPO[o.tipo] || o.tipo) + "</strong>" + (det ? " · " + esc(det) : "") + (o.motivo ? '<br><small class="suave">' + esc(o.motivo) + "</small>" : "") + "</span></li>";
+    }).join("") + "</ul>" + (ocs.length > 8 ? '<p class="suave mini">E mais ' + (ocs.length - 8) + ' antes. Veja tudo em <a href="#rh-ocorrencias">Lançar</a>.</p>' : "")
+      : '<p class="suave mini">Nada lançado ainda.</p>') + "</div>";
+    html += '<h3 class="rh-sec">Dados</h3><div class="rh-cartao">' +
+      linha("Telefone", f.telefone ? (zap ? '<a href="' + esc(zap) + '" target="_blank" rel="noopener">' + esc(f.telefone) + "</a>" : esc(f.telefone)) : "") +
+      linha("Admissão", f.admissao ? esc(u.dataBR(f.admissao)) + (tempo ? '<br><small class="suave">' + esc(tempo) + " de casa</small>" : "") : "") +
+      linha("Nascimento", f.nascimento ? esc(u.dataBR(f.nascimento)) : "") +
+      linha("Jornada", f.jornada_semanal_min ? esc(Math.round(+f.jornada_semanal_min / 60) + "h por semana") : "") +
+      linha("Salário", dinheiro(f.salario_centavos)) +
+      linha("Gratificação", dinheiro(f.gratificacao_centavos)) +
+      linha("PIX", f.pix ? esc(f.pix) : "") +
+      linha("Contato de emergência", f.contato_emergencia ? esc(f.contato_emergencia) : "") +
+      linha("Uniforme", f.uniforme ? esc(f.uniforme) : "") +
+      (f.observacao ? '<p class="mini rh-obs">' + esc(f.observacao) + "</p>" : "") + "</div>";
+    var docs = linha("CPF", f.cpf ? esc(RF.formatarCPF(f.cpf)) : "") + linha("RG", f.rg ? esc(f.rg) : "") + linha("PIS/NIS", f.pis ? esc(f.pis) : "") +
+      linha("Carteira de trabalho", f.ctps ? esc(f.ctps) : "") + linha("Endereço", f.endereco ? esc(f.endereco) : "") + linha("E-mail", f.email ? esc(f.email) : "") +
+      linha("Estado civil", f.estado_civil ? esc(f.estado_civil) : "") + linha("Dependentes", +f.dependentes ? esc(String(f.dependentes)) : "") +
+      linha("Escolaridade", f.escolaridade ? esc(f.escolaridade) : "");
+    html += '<details class="rh-cartao rh-docs"><summary>Documentos e dados pessoais</summary>' + (docs || '<p class="suave mini">Nada preenchido. Toque no lápis para completar.</p>') + "</details>";
+    if (desligado) html += '<div class="resultado aviso"><p class="mini">Desligado em ' + esc(u.dataBR(f.desligamento)) + (f.desligamento_motivo ? ": " + esc(f.desligamento_motivo) : "") + ".</p></div>";
+    html += '<div id="rh-acesso" class="acesso-bloco rh-cartao"></div>';
+    var aberta = !veu.hidden, rolagem = el.scrollTop;
+    el.innerHTML = html;
+    veu.hidden = false; travarFundo();
+    if (aberta) el.scrollTop = rolagem; else { el.scrollTop = 0; el.focus(); }
     if (window.AcessoTela) window.AcessoTela.desenhar($("rh-acesso"), f);
   }
+  function fecharPessoa() { pessoaId = null; desenharFuncionarios(); }
 
   var CAMPOS_TEXTO = [["rh-nome", "nome"], ["rh-funcao", "funcao"], ["rh-telefone", "telefone"], ["rh-observacao", "observacao"],
     ["rh-rg", "rg"], ["rh-ctps", "ctps"], ["rh-endereco", "endereco"], ["rh-email", "email"], ["rh-pix", "pix"],
@@ -219,8 +264,8 @@
 
   function abrirFicha(f) {
     fichaId = f ? f.id : "";
-    $("rh-ficha").hidden = false;
-    $("rh-ficha-titulo").textContent = f ? f.nome : "Novo funcionário";
+    $("rh-ficha-veu").hidden = false; travarFundo();
+    $("rh-ficha-titulo").textContent = f ? "Editar: " + primeiroNome(f.nome) : "Novo funcionário";
     CAMPOS_TEXTO.forEach(function (c) { $(c[0]).value = f ? f[c[1]] || "" : ""; });
     $("rh-turma").innerHTML = opcoesTurma(f ? f.turma : "");
     $("rh-admissao").value = f ? f.admissao || "" : "";
@@ -243,11 +288,13 @@
     $("rh-apagar").hidden = !f;
     desenharHistorico(f);
     desenharHolerites(f);
-    $("rh-ficha").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("rh-nome").focus();
+    $("rh-ficha").scrollTop = 0;
+    if (!f) $("rh-nome").focus();
   }
 
-  function fecharFicha() { fichaId = null; $("rh-ficha").hidden = true; }
+  function fecharFicha() { fichaId = null; $("rh-ficha-veu").hidden = true; travarFundo(); }
+  // Com uma janela aberta, a página de trás não rola
+  function travarFundo() { document.body.classList.toggle("janela-aberta", !$("rh-ficha-veu").hidden || !$("rh-pessoa-veu").hidden); }
 
   function desenharPassos() {
     var t = $("rh-desligamento").value;
@@ -960,21 +1007,35 @@
       if (!b) return;
       pessoaId = b.dataset.funcMes;
       desenharFuncionarios();
-      $("rh-pessoa").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("rh-lista").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-func]");
       if (!b) return;
-      pessoaId = pessoaId === b.dataset.func ? null : b.dataset.func;
+      pessoaId = b.dataset.func;
       desenharFuncionarios();
-      if (pessoaId) $("rh-pessoa").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     $("rh-pessoa").addEventListener("click", function (ev) {
       var t = ev.target.closest("[data-fechar-pessoa], [data-lancar], [data-ficha]");
       if (!t) return;
-      if (t.hasAttribute("data-fechar-pessoa")) { pessoaId = null; desenharFuncionarios(); }
-      else if (t.dataset.lancar) { lancarPara = t.dataset.lancar; location.hash = "#rh-ocorrencias"; }
-      else if (t.dataset.ficha) { abrirFicha(funcionario(t.dataset.ficha)); $("rh-ficha").scrollIntoView({ behavior: "smooth" }); }
+      if (t.hasAttribute("data-fechar-pessoa")) fecharPessoa();
+      else if (t.dataset.lancar) { lancarPara = t.dataset.lancar; pessoaId = null; desenharPessoa(); location.hash = "#rh-ocorrencias"; }
+      else if (t.dataset.ficha) abrirFicha(funcionario(t.dataset.ficha));
+    });
+    // fechar tocando fora da janela ou com Esc; links da janela (Férias, Escala...) fecham antes de ir
+    $("rh-pessoa-veu").addEventListener("click", function (ev) {
+      if (ev.target === ev.currentTarget) { fecharPessoa(); return; }
+      var a = ev.target.closest('a[href^="#"]');
+      if (a) { pessoaId = null; $("rh-pessoa-veu").hidden = true; travarFundo(); }
+    });
+    $("rh-ficha-veu").addEventListener("click", function (ev) { if (ev.target === ev.currentTarget) fecharFicha(); });
+    $("rh-ficha-fechar").addEventListener("click", fecharFicha);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Escape") return;
+      if (!$("rh-ficha-veu").hidden) fecharFicha();
+      else if (!$("rh-pessoa-veu").hidden) fecharPessoa();
+    });
+    window.addEventListener("hashchange", function () {
+      if (location.hash !== "#rh") { $("rh-pessoa-veu").hidden = true; $("rh-ficha-veu").hidden = true; pessoaId = null; fichaId = null; travarFundo(); }
     });
     $("rh-holerites").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-apagar-holerite]");

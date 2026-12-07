@@ -431,6 +431,21 @@
     return { de: de, ate: ate, barras: barras, descobertos: descobertos };
   }
 
+  // Tempo de casa: "51 dias" (menos de 3 meses), "1 ano e 11 meses", "2 anos", "8 meses"
+  function tempoDeCasa(admissao, hoje) {
+    if (!admissao || !hoje || hoje < admissao) return "";
+    var a = admissao.split("-").map(Number), h = hoje.split("-").map(Number);
+    var meses = (h[0] - a[0]) * 12 + (h[1] - a[1]) - (h[2] < a[2] ? 1 : 0);
+    if (meses < 3) {
+      var dias = Math.round((Date.UTC(h[0], h[1] - 1, h[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
+      return dias + (dias === 1 ? " dia" : " dias");
+    }
+    var an = Math.floor(meses / 12), m = meses % 12, p = [];
+    if (an) p.push(an + (an === 1 ? " ano" : " anos"));
+    if (m) p.push(m + (m === 1 ? " mês" : " meses"));
+    return p.join(" e ");
+  }
+
   return {
     horaQuadro: horaQuadro, celulaEscala: celulaEscala, horasDoDia: horasDoDia,
     DIAS: DIAS, DIAS_CURTOS: DIAS_CURTOS, MESES: MESES,
@@ -439,6 +454,6 @@
     horarioDaTurma: horarioDaTurma, feriadoDoDia: feriadoDoDia, textoDia: textoDia, textoEscalaSemana: textoEscalaSemana,
     sabadoDoFuncionario: sabadoDoFuncionario, escalaDoDia: escalaDoDia, bancoDaEscala: bancoDaEscala, lerSabado: lerSabado,
     diaDoFuncionario: diaDoFuncionario, mesDoFuncionario: mesDoFuncionario, resumoFuncionario: resumoFuncionario,
-    ativosNoMes: ativosNoMes, equipeDoDia: equipeDoDia, quadroDoDia: quadroDoDia, textoResumo: textoResumo, rotuloMes: rotuloMes, horas: horas, dataBR: dataBR
+    ativosNoMes: ativosNoMes, equipeDoDia: equipeDoDia, quadroDoDia: quadroDoDia, textoResumo: textoResumo, rotuloMes: rotuloMes, horas: horas, dataBR: dataBR, tempoDeCasa: tempoDeCasa
   };
 });

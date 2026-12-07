@@ -1400,3 +1400,43 @@ details.rec-olhar > summary::-webkit-details-marker { display: none; }
 .menu-ordem li { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; align-items: center; padding: 4px 4px 4px 12px; border: 1px solid var(--borda); border-radius: var(--raio-md); }
 .menu-ordem li .botao { min-height: 44px; padding: 0; font-size: 1.1rem; }
 .menu-ordem .menu-ordem-grupo { display: block; border: 0; padding: 10px 0 0; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
+
+/* Funcionários > Pessoas, modelo A (dez/2026): lista no topo, janela da pessoa por cima e edição no lápis */
+.rh-sub { font-size: 1rem; margin: 20px 0 8px; }
+body.janela-aberta { overflow: hidden; }
+.rh-veu { position: fixed; inset: 0; z-index: 60; background: rgba(8, 14, 10, .5); display: flex; align-items: flex-end; justify-content: center; }
+.rh-veu[hidden] { display: none; }
+.rh-janela { width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--fundo);
+  border-radius: 20px 20px 0 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); margin: 0; animation: rh-sobe .2s ease-out; outline: none; }
+.rh-janela.bloco { background: var(--superficie); }
+@media (min-width: 700px) { .rh-veu { align-items: center; } .rh-janela { border-radius: 20px; max-height: 88vh; } }
+@media (prefers-reduced-motion: reduce) { .rh-janela { animation: none; } }
+@keyframes rh-sobe { from { transform: translateY(24px); opacity: .6; } }
+.rh-janela-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 16px 0 12px; background: var(--fundo); }
+.rh-janela-topo .pessoa-av { width: 48px; height: 48px; }
+.rh-janela-nome { flex: 1; min-width: 0; display: grid; }
+.rh-janela-nome h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.rh-janela-nome span { font-size: .8125rem; color: var(--suave); }
+.rh-ic { width: 48px; min-width: 48px; padding: 0; display: grid; place-items: center; }
+.rh-ic .icone { width: 20px; height: 20px; }
+.rh-janela-atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.rh-janela-atalhos .botao { justify-content: center; text-align: center; }
+.rh-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rh-num { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 8px 4px; text-align: center; display: grid; }
+.rh-num b { font-size: 1.25rem; }
+.rh-num span { font-size: .75rem; color: var(--suave); }
+.rh-nums-nota { margin: 4px 0 10px; text-align: right; }
+.rh-cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-md); padding: 4px 14px; margin-bottom: 10px; }
+.rh-cartao .linha-info:last-child { border-bottom: 0; }
+.rh-cartao .linha-info strong { text-align: right; overflow-wrap: anywhere; }
+.rh-sec { font-size: .8125rem; color: var(--suave); margin: 16px 0 6px; }
+.rh-tl { list-style: none; margin: 0; padding: 0; }
+.rh-tl li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--borda); font-size: .9rem; }
+.rh-tl li:last-child { border-bottom: 0; }
+.rh-tl time { flex: none; width: 52px; color: var(--suave); font-weight: 700; }
+.rh-docs { padding: 0 14px; }
+.rh-docs summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.rh-obs { padding: 8px 0; color: var(--suave); white-space: pre-line; }
+#rh-ficha > .pessoa-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 -16px 8px; padding: 14px 16px 10px; background: var(--superficie); border-bottom: 1px solid var(--borda); }
+#rh-ficha > .pessoa-topo h2 { margin: 0; }

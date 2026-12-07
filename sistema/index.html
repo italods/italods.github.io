@@ -765,15 +765,19 @@
             <p class="suave" id="rh-hoje"></p>
             <button type="button" class="botao primario" id="rh-novo">+ Novo funcionário</button>
           </div>
+          <div id="rh-lista" class="pessoas"><p class="vazio">Carregando…</p></div>
+          <h2 class="rh-sub">Quem está na loja</h2>
           <div class="rh-semana-dias" id="rh-semana-dias" role="tablist" aria-label="Dia da semana"></div>
           <div class="bloco" id="rh-dia"></div>
-          <div class="bloco" id="rh-mes"></div>
-          <div class="bloco" id="rh-pessoa" hidden></div>
-          <div id="rh-lista" class="pessoas"><p class="vazio">Carregando…</p></div>
           <div class="bloco" id="rh-avisos" hidden></div>
+          <div class="bloco" id="rh-mes"></div>
         </div>
-        <div class="bloco" id="rh-ficha" hidden>
-          <h2 id="rh-ficha-titulo">Novo funcionário</h2>
+        <div class="rh-veu" id="rh-pessoa-veu" hidden>
+          <div class="rh-janela" id="rh-pessoa" role="dialog" aria-modal="true" aria-label="Ficha do funcionário" tabindex="-1"></div>
+        </div>
+        <div class="rh-veu" id="rh-ficha-veu" hidden>
+        <div class="rh-janela bloco" id="rh-ficha" role="dialog" aria-modal="true" aria-labelledby="rh-ficha-titulo">
+          <div class="pessoa-topo"><h2 id="rh-ficha-titulo">Novo funcionário</h2><button type="button" class="botao rh-ic" id="rh-ficha-fechar" aria-label="Fechar" title="Fechar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
           <label class="campo"><span>Nome completo</span><input type="text" id="rh-nome" maxlength="80" autocomplete="off" /></label>
           <div class="dupla">
             <label class="campo"><span>Função</span><input type="text" id="rh-funcao" maxlength="60" list="rh-funcoes" autocomplete="off" /></label>
@@ -854,6 +858,7 @@
             <button type="button" class="botao primario" id="rh-salvar">Salvar</button>
           </div>
           <div class="acoes"><button type="button" class="botao perigo pequeno" id="rh-apagar" hidden>Apagar funcionário</button></div>
+        </div>
         </div>
         <div class="bloco">
           <h2>Mais</h2>

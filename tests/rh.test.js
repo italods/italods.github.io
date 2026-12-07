@@ -141,3 +141,11 @@ test("quadro do dia da aba Pessoas: turnos, quem está fora e domingo", () => {
   assert.ok(q2.descobertos.length === 0, "horário vazio só entre a 1ª entrada e a última saída");
   assert.match(RH.quadroDoDia(c, [ana], "2026-11-15").fechado, /Domingo/);
 });
+
+test("tempo de casa", () => {
+  assert.equal(RH.tempoDeCasa("2026-10-17", "2026-12-07"), "51 dias");
+  assert.equal(RH.tempoDeCasa("2025-01-10", "2026-12-07"), "1 ano e 10 meses");
+  assert.equal(RH.tempoDeCasa("2025-01-07", "2026-12-07"), "1 ano e 11 meses");
+  assert.equal(RH.tempoDeCasa("2024-12-07", "2026-12-07"), "2 anos");
+  assert.equal(RH.tempoDeCasa("", "2026-12-07"), "");
+});
