@@ -127,3 +127,17 @@ test("escala: célula do quadro e horas do dia (horário descoberto)", () => {
   assert.equal(h.barras[2].texto, "Férias");
   assert.deepEqual(h.descobertos, [{ de: 720, ate: 780 }], "das 12h às 13h ninguém");
 });
+
+test("quadro do dia da aba Pessoas: turnos, quem está fora e domingo", () => {
+  // 2026-11-16 (segunda): semana de referência + 2 → turma 1 de manhã
+  const c = ctx([{ funcionario: "f2", tipo: "falta", data: "2026-11-17" }]);
+  const q = RH.quadroDoDia(c, [ana, beto], "2026-11-16");
+  assert.equal(q.fechado, null);
+  assert.equal(q.turnos.length, 2);
+  assert.deepEqual(q.turnos.map((t) => t.nomes), [["Ana"], ["Beto"]]);
+  assert.match(q.turnos[0].texto, /^7–13h$/);
+  const q2 = RH.quadroDoDia(c, [ana, beto], "2026-11-17");
+  assert.deepEqual(q2.fora, [{ nome: "Beto", texto: "Falta", classe: "falta" }]);
+  assert.ok(q2.descobertos.length === 0, "horário vazio só entre a 1ª entrada e a última saída");
+  assert.match(RH.quadroDoDia(c, [ana], "2026-11-15").fechado, /Domingo/);
+});

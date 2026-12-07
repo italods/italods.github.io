@@ -701,32 +701,37 @@
       <!-- ===================== VENEZA ESCUTA: VISÃO GERAL ===================== -->
       <!-- ======================= CARTÕES: CONCILIAÇÃO ======================= -->
       <section id="aba-cartoes" class="aba" hidden>
-        <div class="bloco">
+        <div class="rec-topo">
           <h2>A Cielo pagou certo?</h2>
-          <p class="suave mini">No app da Cielo, exporte <strong>Recebíveis detalhado (CSV)</strong>. Lido neste aparelho: não são
-            guardados número do cartão, banco, agência, conta nem documentos. Importar de novo não duplica.</p>
-          <div class="acoes">
-            <label class="botao primario" for="rec-arquivo" id="rec-importar" role="button" tabindex="0">Importar recebíveis (CSV)</label>
-            <input type="file" id="rec-arquivo" accept=".csv,text/csv,text/plain" hidden />
-          </div>
-          <div id="rec-previa" hidden></div>
+          <label class="botao" for="rec-arquivo" id="rec-importar" role="button" tabindex="0">Enviar recebíveis</label>
+          <input type="file" id="rec-arquivo" accept=".csv,text/csv,text/plain" hidden />
         </div>
-        <div class="bloco">
-          <div class="dupla">
-            <label class="campo"><span>Pagamentos de</span><input type="date" id="rec-de" /></label>
-            <label class="campo"><span>até</span><input type="date" id="rec-ate" /></label>
-          </div>
-          <div id="rec-conteudo"></div>
+        <p class="suave mini">No app da Cielo, exporte <strong>Recebíveis detalhado (CSV)</strong> e envie aqui. Importar de novo não duplica.</p>
+        <div class="bloco" id="rec-previa" hidden></div>
+        <div class="col-chips" id="rec-periodos" role="radiogroup" aria-label="Período"></div>
+        <div class="dupla" id="rec-datas" hidden>
+          <label class="campo"><span>Pagamentos de</span><input type="date" id="rec-de" /></label>
+          <label class="campo"><span>até</span><input type="date" id="rec-ate" /></label>
         </div>
+        <div id="rec-conteudo"></div>
       </section>
 
       <!-- ======================= CARTÕES: TAXAS ======================= -->
       <section id="aba-cartoes-taxas" class="aba" hidden>
+        <div class="col-chips" id="taxas-periodos" role="radiogroup" aria-label="Período"></div>
+        <div class="dupla" id="taxas-datas" hidden>
+          <label class="campo"><span>Pagamentos de</span><input type="date" id="taxas-de" /></label>
+          <label class="campo"><span>até</span><input type="date" id="taxas-ate" /></label>
+        </div>
+        <div id="taxas-uso"><p class="vazio">Carregando…</p></div>
         <div class="bloco">
-          <h2>Taxas do contrato com a Cielo</h2>
-          <p class="suave mini">Ficam só no banco do sistema. Para mudar uma taxa, edite o valor (ex.: 1,23%) e saia do campo.
-            Prazo: dias úteis entre a venda e o pagamento (PIX = 0, mesmo dia).</p>
-          <div id="taxas-lista"><p class="vazio">Carregando…</p></div>
+          <h2>Contrato com a Cielo</h2>
+          <p class="suave mini">Bandeiras na ordem do seu uso. Para mudar, toque na taxa, digite (ex.: 1,23%) e saia do campo. As taxas ficam só no banco do sistema.</p>
+          <div id="taxas-quadro"></div>
+          <details class="rec-olhar"><summary><span>Lista completa com os prazos</span><span class="etiqueta">ver</span></summary>
+            <p class="suave mini">Prazo: dias úteis entre a venda e o pagamento (PIX = 0, mesmo dia).</p>
+            <div id="taxas-lista"><p class="vazio">Carregando…</p></div>
+          </details>
         </div>
         <div class="bloco">
           <h2>Incluir taxa</h2>
@@ -750,15 +755,16 @@
         <p class="msg-aviso bloco" id="rh-falta-sql" hidden>Falta atualizar o banco: cole o arquivo <strong>supabase/rh.sql</strong> no SQL Editor do
           Supabase e clique em Run. Até lá, férias, banco de horas, histórico e saúde não são gravados.</p>
         <div id="rh-lista-bloco">
-          <p class="suave" id="rh-hoje"></p>
-          <div id="rh-lista" class="pessoas"><p class="vazio">Carregando…</p></div>
-          <div class="acoes">
-            <a class="botao primario" href="#rh-escala">Escala da semana</a>
-            <a class="botao" href="#rh-resumo">Resumo do mês</a>
+          <div class="rh-topo-pessoas">
+            <p class="suave" id="rh-hoje"></p>
+            <button type="button" class="botao primario" id="rh-novo">+ Novo funcionário</button>
           </div>
+          <div class="rh-semana-dias" id="rh-semana-dias" role="tablist" aria-label="Dia da semana"></div>
+          <div class="bloco" id="rh-dia"></div>
+          <div class="bloco" id="rh-mes"></div>
           <div class="bloco" id="rh-pessoa" hidden></div>
+          <div id="rh-lista" class="pessoas"><p class="vazio">Carregando…</p></div>
           <div class="bloco" id="rh-avisos" hidden></div>
-          <div class="acoes"><button type="button" class="botao" id="rh-novo">+ Novo funcionário</button></div>
         </div>
         <div class="bloco" id="rh-ficha" hidden>
           <h2 id="rh-ficha-titulo">Novo funcionário</h2>

@@ -220,6 +220,27 @@
       atrasada: dias > 8 };
   }
 
+  // Períodos rápidos das telas de análise (semana começa na segunda). hoje = "AAAA-MM-DD"
+  var PERIODOS = [["semana", "Esta semana"], ["semana_passada", "Semana passada"], ["mes", "Este mês"], ["mes_passado", "Mês passado"],
+    ["30dias", "Últimos 30 dias"], ["personalizado", "Personalizado"]];
+  function periodo(chave, hoje) {
+    function iso(d) { return d.toISOString().slice(0, 10); }
+    var h = new Date(hoje + "T12:00:00Z"), dow = (h.getUTCDay() + 6) % 7;
+    var seg = new Date(h); seg.setUTCDate(h.getUTCDate() - dow);
+    if (chave === "semana") return { de: iso(seg), ate: hoje };
+    if (chave === "semana_passada") {
+      var a = new Date(seg); a.setUTCDate(seg.getUTCDate() - 7);
+      var b = new Date(seg); b.setUTCDate(seg.getUTCDate() - 1);
+      return { de: iso(a), ate: iso(b) };
+    }
+    if (chave === "mes_passado") {
+      var ini = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() - 1, 1)), fim = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), 0));
+      return { de: iso(ini), ate: iso(fim) };
+    }
+    if (chave === "30dias") { var t = new Date(h); t.setUTCDate(h.getUTCDate() - 29); return { de: iso(t), ate: hoje }; }
+    return { de: hoje.slice(0, 8) + "01", ate: hoje };
+  }
+
   return {
     nomeTipo: nomeTipo,
     linhaDiferenca: linhaDiferenca,
@@ -234,6 +255,8 @@
     csvMovimentos: csvMovimentos,
     lerRetornoSenha: lerRetornoSenha,
     validarNovaSenha: validarNovaSenha,
-    situacaoCopia: situacaoCopia
+    situacaoCopia: situacaoCopia,
+    PERIODOS: PERIODOS,
+    periodo: periodo
   };
 });

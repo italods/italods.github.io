@@ -234,6 +234,12 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   esperada = arredondar(bruto × taxa) por lançamento. O repasse "CIELO S.A" no BB é só de cartões (o
   PIX da maquininha cai um por venda). "Vendas sem pagamento" só olha o período coberto pelos
   recebíveis importados. Parcelado (contrato atual): todas as parcelas pagas no dia útil seguinte.
+  **Tela (dez/2026, modelo A escolhido pelo Italo)**: períodos Esta semana, Semana passada, Este mês, Mês passado, Últimos 30
+  dias e Personalizado (`Formatos.periodo`, semana começa na segunda); 4 números (Cielo pagou, Taxas pagas, Taxas do contrato,
+  Caiu no BB) + calendário (`RC.calendario`, tocar no dia abre o detalhe) + "Para olhar". PIX da maquininha vem na Cielo com a
+  bandeira PIX: `RC.corrigirPix` separa na leitura (sem mudar o banco). **Taxas** ("quanto pagou + quadro"): mesmos períodos,
+  quanto pagou por forma/bandeira (`RC.usoTaxas`) e o contrato num quadro forma × bandeira na ordem de uso (`RC.quadroTaxas`),
+  editável na célula; 4x–12x escondidos; lista completa com prazos num "ver".
 - **Visual (nov/2026, a partir da referência "painel")**: letra Manrope (Google Fonts), verde #1d7247,
   fundo #f3f5f4, cartões brancos (raio 14px), indicadores grandes (.kpi), etiquetas (.etiqueta), caixas
   de resultado (ok/aviso/erro). Barra lateral no computador (≥1024px) e barra de baixo no celular
@@ -282,6 +288,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   (Banco de horas, Férias, Saúde, Custos). Na Escala (modelo A + B): quadro pessoas × dias com cor por horário
   (`RH.celulaEscala`), tocar no dia mostra as barras de quem está na loja e o horário descoberto (`RH.horasDoDia`); horários/turmas/
   sábado/banco ficam em "Ajustar a escala" (aberto se não há horário).
+  **Pessoas** (dez/2026, modelo B, só essa aba mudou): "Novo funcionário" no topo, dias da semana, quem está em cada turno no dia
+  escolhido + folga/férias + horário sem ninguém (`RH.quadroDoDia`), quadro do mês (faltas, atestados, folgas, banco; tocar abre a
+  pessoa) e links para o resumo do contador e a escala da semana.
 - **Troco depois**: se o troco não foi separado no fechamento, o cartão do caixa no início (Caixa) mostra "Separar o troco
   agora" até a próxima abertura (`Troco.separarDe`, mesma conta e mesma tela do fechamento).
 - **Avisos no celular** (dez/2026): às 21h, se houver pendência (`Avisos.lembrete`), notificação em todos os aparelhos

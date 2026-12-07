@@ -1322,3 +1322,61 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .acesso-bloco { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borda); }
 .acesso-titulo { margin: 0 0 6px; font-size: 1rem; }
 .acesso-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Cartões (modelo A): períodos, números, calendário do BB */
+.rec-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rec-topo h2 { margin: 0; }
+#rec-periodos { margin: 10px 0; }
+.rec-kpis { margin-bottom: 12px; }
+.kpi.kpi-bom .kpi-valor { color: var(--primaria-fraca-texto); }
+.kpi.kpi-ruim .kpi-valor { color: var(--falta); }
+.rec-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 520px; }
+.rec-cab { text-align: center; font-size: .75rem; font-weight: 700; color: var(--suave); }
+.rec-d { min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer;
+  background: var(--superficie-2); color: var(--suave); position: relative; }
+.rec-d small { font-size: .65rem; font-weight: 600; }
+.rec-d.fora { background: transparent; cursor: default; }
+.rec-d.vazio { cursor: default; opacity: .5; }
+.rec-d.bateu { background: var(--primaria-fraca); color: var(--primaria-fraca-texto); }
+.rec-d.falta, .rec-d.sobra { background: var(--falta-fundo, var(--aviso-fundo)); color: var(--falta); }
+.rec-d.sem_extrato { background: var(--superficie-2); color: var(--suave); }
+.rec-d.aberto { outline: 2px solid var(--texto); outline-offset: 1px; }
+.rec-leg { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--suave); margin: 10px 0 4px; }
+.rec-leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--superficie-2); }
+.rec-leg i.bateu { background: var(--primaria-fraca); }
+.rec-leg i.falta { background: var(--falta-fundo, var(--aviso-fundo)); }
+.rec-dia { margin-top: 12px; padding: 12px 14px; border-radius: var(--raio-md); background: var(--superficie-2); max-width: 520px; }
+.rec-dia h3 { margin: 0 0 6px; font-size: 1rem; text-transform: capitalize; }
+details.rec-olhar { border-top: 1px solid var(--borda); padding: 4px 0; }
+details.rec-olhar:first-of-type { border-top: 0; }
+details.rec-olhar > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font-weight: 600; list-style: none; }
+details.rec-olhar > summary::-webkit-details-marker { display: none; }
+
+/* Funcionários > Pessoas (modelo B): semana, quem está na loja, quadro do mês */
+.rh-topo-pessoas { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rh-topo-pessoas p { margin: 0; }
+.rh-semana-dias { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; max-width: 560px; }
+.rh-semana-dias .q-dia { background: var(--superficie); border: 1px solid var(--borda); }
+.rh-semana-dias .q-dia.on { background: var(--texto); border-color: var(--texto); }
+.rh-dia-titulo { text-transform: none; }
+.rh-dia-titulo::first-letter { text-transform: uppercase; }
+.rh-turno { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: .8125rem; white-space: nowrap; }
+#rh-dia .linha-info strong { text-align: right; }
+.rh-mes-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rh-mes-tab th { text-align: left; font-size: .75rem; color: var(--suave); padding: 4px; }
+.rh-mes-tab td { padding: 4px; border-top: 1px solid var(--borda); }
+.rh-mes-tab .num { text-align: center; }
+.rh-mes-tab td.zero { color: var(--suave); opacity: .6; }
+.rh-mes-tab .botao-texto { min-height: 40px; font-weight: 700; }
+
+/* Cartões > Taxas: quanto pagou + quadro do contrato */
+#taxas-periodos { margin-bottom: 10px; }
+.taxa-uso { padding: 2px 0 8px; }
+.taxa-barra { height: 6px; border-radius: 4px; background: var(--superficie-2); overflow: hidden; }
+.taxa-barra i { display: block; height: 100%; background: var(--primaria); border-radius: 4px; }
+.quadro-taxas { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.quadro-taxas th { text-align: center; font-size: .8125rem; padding: 6px 4px; white-space: nowrap; }
+.quadro-taxas th[scope="row"] { text-align: left; }
+.quadro-taxas td { padding: 4px; text-align: center; border-top: 1px solid var(--borda); }
+.quadro-taxas .taxa-campo { width: 5.5em; min-height: 40px; text-align: center; }
+#taxas-quadro .linha-info .taxa-campo { width: 5.5em; min-height: 40px; text-align: center; }

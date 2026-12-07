@@ -292,6 +292,73 @@
     });
   }
 
+  /*
+   * Calendário do repasse: semanas (segunda a domingo) de de..ate; cada dia { data, dia, situacao, info } ou null fora do período.
+   * situacao: bateu | falta | sobra | sem_extrato | vazio (nada a receber)
+   */
+  function calendario(rep, de, ate) {
+    var por = {};
+    (rep || []).forEach(function (d) { por[d.data] = d; });
+    function iso(d) { return d.toISOString().slice(0, 10); }
+    var ini = new Date(de + "T12:00:00Z"), fim = new Date(ate + "T12:00:00Z");
+    var c = new Date(ini); c.setUTCDate(ini.getUTCDate() - (ini.getUTCDay() + 6) % 7);
+    var semanas = [];
+    while (c <= fim) {
+      var s = [];
+      for (var i = 0; i < 7; i++) {
+        var x = iso(c);
+        s.push(x < de || x > ate ? null : { data: x, dia: c.getUTCDate(), situacao: por[x] ? por[x].situacao : "vazio", info: por[x] || null });
+        c.setUTCDate(c.getUTCDate() + 1);
+      }
+      semanas.push(s);
+    }
+    return semanas;
+  }
+
+  function chaveBandeira(b) { return normal(b).replace(/[^a-z]/g, "") || "*"; }
+
+  /*
+   * Para onde foram as taxas: grupos { modalidade, bandeira (chave), nome, qtd, bruto, taxa, esperada } por forma + bandeira
+   * (parcelado junta todas as parcelas; PIX sem bandeira), do maior valor de taxa para o menor. Cobranças ("outro") ficam de fora.
+   */
+  function usoTaxas(lancamentos, taxas) {
+    var g = {};
+    (lancamentos || []).forEach(function (l) {
+      if (l.modalidade === "outro" || l.valor_bruto <= 0) return;
+      var band = l.modalidade === "pix" ? "*" : chaveBandeira(l.bandeira), k = l.modalidade + "|" + band;
+      var x = g[k] || (g[k] = { modalidade: l.modalidade, bandeira: band, nomeBandeira: l.modalidade === "pix" ? "" : l.bandeira, qtd: 0, bruto: 0, taxa: 0, esperada: 0 });
+      var c = conferirLancamento(l, taxas);
+      x.qtd++; x.bruto += l.valor_bruto; x.taxa += l.taxa; x.esperada += c.taxaEsperada == null ? l.taxa : c.taxaEsperada;
+    });
+    return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.taxa - a.taxa || b.qtd - a.qtd; });
+  }
+
+  /*
+   * Quadro do contrato: bandeiras (colunas) na ordem do uso e linhas Débito, Crédito, 2x..Nx (cada célula = a taxa cadastrada ou null).
+   * PIX (bandeira "*") fica em pix. uso = usoTaxas(...)
+   */
+  function quadroTaxas(taxas, uso) {
+    var qtd = {};
+    (uso || []).forEach(function (x) { if (x.bandeira !== "*") qtd[x.bandeira] = (qtd[x.bandeira] || 0) + x.qtd; });
+    var bands = {};
+    (taxas || []).forEach(function (t) { if (t.modalidade !== "pix") bands[t.bandeira] = true; });
+    Object.keys(qtd).forEach(function (b) { bands[b] = true; });
+    var lista = Object.keys(bands).sort(function (a, b) { return (qtd[b] || 0) - (qtd[a] || 0) || (a === "*" ? 1 : b === "*" ? -1 : a.localeCompare(b)); });
+    var maxParc = 1;
+    (taxas || []).forEach(function (t) { if (t.modalidade === "parcelado") maxParc = Math.max(maxParc, +t.parcelas || 1); });
+    function achar(mod, band, p) {
+      return (taxas || []).filter(function (t) { return t.modalidade === mod && t.bandeira === band && (+t.parcelas || 1) === p; })[0] || null;
+    }
+    var linhas = [{ rotulo: "Débito", modalidade: "debito", parcelas: 1 }, { rotulo: "Crédito à vista", modalidade: "credito", parcelas: 1 }];
+    for (var p = 2; p <= maxParc; p++) linhas.push({ rotulo: p + "x", modalidade: "parcelado", parcelas: p });
+    linhas.forEach(function (l) {
+      l.celulas = lista.map(function (b) { return achar(l.modalidade, b, l.parcelas); });
+      l.qtd = (uso || []).filter(function (x) { return x.modalidade === l.modalidade; }).reduce(function (s, x) { return s + (l.modalidade === "parcelado" ? 0 : x.qtd); }, 0);
+    });
+    return { bandeiras: lista.map(function (b) { return { chave: b, qtd: qtd[b] || 0 }; }), linhas: linhas,
+      pix: (taxas || []).filter(function (t) { return t.modalidade === "pix"; })[0] || null };
+  }
+
   // Totais (bruto, taxa, líquido, taxa esperada) por modalidade de um conjunto de lançamentos
   function resumo(lancamentos, taxas, extras) {
     var r = { total: { bruto: 0, taxa: 0, liquido: 0, esperada: 0, qtd: 0 }, por: {}, alertas: [] };
@@ -313,6 +380,6 @@
     lerTaxa: lerTaxa, mostrarTaxa: mostrarTaxa, mostrarTaxaEfetiva: mostrarTaxaEfetiva, bandeiraNormal: bandeiraNormal,
     modalidade: modalidade, ehPix: ehPix, corrigirPix: corrigirPix, taxaContratada: taxaContratada, valorTaxa: valorTaxa,
     lerCsv: lerCsv, conferirTotalizador: conferirTotalizador, conferirLancamento: conferirLancamento,
-    chaveVenda: chaveVenda, vendasSemPagamento: vendasSemPagamento, repassePorDia: repassePorDia, resumo: resumo
+    chaveVenda: chaveVenda, vendasSemPagamento: vendasSemPagamento, repassePorDia: repassePorDia, calendario: calendario, usoTaxas: usoTaxas, quadroTaxas: quadroTaxas, resumo: resumo
   };
 });

@@ -152,3 +152,35 @@ test("PIX com bandeira Pix e forma sem a palavra (como vem da Cielo)", () => {
 test("arquivo que não é de recebíveis", () => {
   assert.match(RC.lerCsv("a;b\n1;2").erros[0], /Recebíveis/);
 });
+
+test("calendário do repasse", () => {
+  const cal = RC.calendario([{ data: "2026-12-02", situacao: "falta" }], "2026-12-01", "2026-12-07");
+  assert.equal(cal.length, 2, "ter 01 a seg 07 = 2 semanas");
+  assert.equal(cal[0][0], null, "segunda 30/11 fica fora");
+  assert.equal(cal[0][1].dia, 1);
+  assert.equal(cal[0][2].situacao, "falta");
+  assert.equal(cal[0][3].situacao, "vazio");
+  assert.equal(cal[1][0].data, "2026-12-07");
+  assert.equal(cal[1][1], null);
+});
+
+test("uso das taxas e quadro do contrato (bandeiras na ordem do uso)", () => {
+  const taxas = [
+    { id: "a", modalidade: "debito", bandeira: "visa", parcelas: 1, taxa: 100, prazo_dias_uteis: 1 },
+    { id: "b", modalidade: "debito", bandeira: "mastercard", parcelas: 1, taxa: 100, prazo_dias_uteis: 1 },
+    { id: "c", modalidade: "parcelado", bandeira: "mastercard", parcelas: 3, taxa: 400, prazo_dias_uteis: 1 },
+    { id: "d", modalidade: "pix", bandeira: "*", parcelas: 1, taxa: 50, prazo_dias_uteis: 0 },
+    { id: "e", modalidade: "credito", bandeira: "amex", parcelas: 1, taxa: 300, prazo_dias_uteis: 30 },
+  ];
+  const l = (mod, band, bruto, taxa) => ({ modalidade: mod, bandeira: band, parcelas: 1, valor_bruto: bruto, taxa, valor_liquido: bruto - taxa, data_pagamento: "2027-01-18", data_venda: "2027-01-15" });
+  const lanc = [l("debito", "Mastercard", 10000, 100), l("debito", "Mastercard", 10000, 100), l("debito", "Visa", 50000, 500), l("pix", "Pix", 1000, 5)];
+  const uso = RC.usoTaxas(lanc, taxas);
+  assert.deepEqual(uso.map((x) => [x.modalidade, x.bandeira, x.qtd, x.taxa]), [["debito", "visa", 1, 500], ["debito", "mastercard", 2, 200], ["pix", "*", 1, 5]]);
+  const q = RC.quadroTaxas(taxas, uso);
+  assert.deepEqual(q.bandeiras.map((b) => b.chave), ["mastercard", "visa", "amex"], "mais usada primeiro, sem uso no fim");
+  assert.deepEqual(q.linhas.map((x) => x.rotulo), ["Débito", "Crédito à vista", "2x", "3x"]);
+  assert.equal(q.linhas[0].celulas[0].id, "b");
+  assert.equal(q.linhas[3].celulas[0].id, "c");
+  assert.equal(q.linhas[2].celulas[0], null);
+  assert.equal(q.pix.id, "d");
+});

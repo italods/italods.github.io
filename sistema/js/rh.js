@@ -277,6 +277,33 @@
     return r;
   }
 
+  /*
+   * Quem está na loja num dia, para a aba Pessoas: { fechado: texto|null, turnos: [{ texto "7–13h", classe, nomes }],
+   * fora: [{ nome, texto, classe }] (folga, falta, atestado, férias...), descobertos: [{ de, ate }] em minutos }
+   */
+  function quadroDoDia(ctx, funcionarios, t) {
+    var r = { fechado: null, turnos: [], fora: [], descobertos: [] }, por = {}, dias = [];
+    (funcionarios || []).forEach(function (f) {
+      var x = diaDoFuncionario(ctx, f, t), nome = String(f.nome || "").split(/\s+/)[0];
+      if (x.tipo === "fora") return;
+      if (x.tipo === "domingo") { r.fechado = "Domingo: loja fechada"; return; }
+      if (x.tipo === "feriado") { r.fechado = "Feriado" + (x.feriado && x.feriado.nome ? ": " + x.feriado.nome : ""); return; }
+      dias.push({ nome: nome, x: x });
+      var c = celulaEscala(x);
+      if (x.tipo === "trabalho") {
+        var k = c.texto;
+        if (!por[k]) { por[k] = { texto: c.texto + "h", classe: c.classe, nomes: [], ini: minutos(x.entrada) }; r.turnos.push(por[k]); }
+        por[k].nomes.push(nome);
+      } else {
+        r.fora.push({ nome: nome, texto: x.tipo === "folga_escala" ? "não trabalha" : x.tipo === "sem_escala" ? "sem escala" : c.texto, classe: c.classe });
+      }
+    });
+    if (r.turnos.length || r.fora.length) r.fechado = null;
+    r.turnos.sort(function (a, b) { return a.ini - b.ini; });
+    r.descobertos = horasDoDia(dias).descobertos;
+    return r;
+  }
+
   // " (almoço 12:00–13:00)" ou " (almoço 1h)" quando não há hora marcada
   function textoAlmoco(x) {
     if (!x.intervalo) return "";
@@ -412,6 +439,6 @@
     horarioDaTurma: horarioDaTurma, feriadoDoDia: feriadoDoDia, textoDia: textoDia, textoEscalaSemana: textoEscalaSemana,
     sabadoDoFuncionario: sabadoDoFuncionario, escalaDoDia: escalaDoDia, bancoDaEscala: bancoDaEscala, lerSabado: lerSabado,
     diaDoFuncionario: diaDoFuncionario, mesDoFuncionario: mesDoFuncionario, resumoFuncionario: resumoFuncionario,
-    ativosNoMes: ativosNoMes, equipeDoDia: equipeDoDia, textoResumo: textoResumo, rotuloMes: rotuloMes, horas: horas, dataBR: dataBR
+    ativosNoMes: ativosNoMes, equipeDoDia: equipeDoDia, quadroDoDia: quadroDoDia, textoResumo: textoResumo, rotuloMes: rotuloMes, horas: horas, dataBR: dataBR
   };
 });

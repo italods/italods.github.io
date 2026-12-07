@@ -120,8 +120,7 @@
   function desenharFuncionarios() {
     var at = ativos();
     var desl = d.funcionarios.filter(function (f) { return at.indexOf(f) < 0; }).sort(porNome);
-    $("rh-hoje").textContent = "Hoje, " + u.diaDaSemana(hoje()).toLowerCase() + ", " + u.dataBR(hoje()).slice(0, 5) +
-      (at.length ? " · toque numa pessoa para ver tudo dela" : "");
+    $("rh-hoje").textContent = at.length ? at.length + (at.length === 1 ? " funcionário" : " funcionários") : "";
     $("rh-lista").innerHTML = (at.length ? at.map(cartaoPessoa).join("") : '<p class="vazio">Nenhum funcionário cadastrado ainda.</p>') +
       (desl.length ? '<details class="desligados"><summary>Desligados (' + desl.length + ")</summary>" + desl.map(cartaoPessoa).join("") + "</details>" : "");
     // avisos do RH (férias, banco de horas, exames)
@@ -132,7 +131,60 @@
         esc(x.detalhe) + '</span></span><span class="etiqueta' + (x.nivel === "erro" ? " sit-falta" : x.nivel === "aviso" ? " sit-pendente" : "") + '">Ver</span></a>';
     }).join("") : "";
     desenharPessoa();
+    desenharDiaPessoas();
+    desenharMesPessoas(at);
     if (fichaId === null) $("rh-ficha").hidden = true;
+  }
+
+  // Aba Pessoas (modelo B): barra da semana, quem está na loja no dia e quadro do mês
+  var diaPessoas = null;
+  function desenharDiaPessoas() {
+    var at = ativos(), h = hoje();
+    if (!diaPessoas) diaPessoas = h;
+    var seg = RH.segundaDaSemana(h);
+    $("rh-semana-dias").innerHTML = [0, 1, 2, 3, 4, 5].map(function (i) {
+      var t = window.Feriados.somarDias(seg, i), on = t === diaPessoas;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="q-dia' + (on ? " on" : "") + (t === h ? " hoje" : "") +
+        '" data-dia-pessoas="' + t + '">' + RH.DIAS_CURTOS[i + 1] + "<b>" + t.slice(8, 10) + "</b></button>";
+    }).join("");
+    var el = $("rh-dia");
+    if (!at.length) { el.hidden = true; return; }
+    el.hidden = false;
+    var q = RH.quadroDoDia(ctx(), at, diaPessoas);
+    var titulo = (diaPessoas === h ? "Hoje, " : "") + u.diaDaSemana(diaPessoas).toLowerCase() + ", " + u.dataBR(diaPessoas).slice(0, 5);
+    var html = '<h2 class="rh-dia-titulo">' + esc(titulo) + "</h2>";
+    if (q.fechado) html += '<p class="suave">' + esc(q.fechado) + "</p>";
+    else {
+      html += q.turnos.map(function (t) {
+        return '<div class="linha-info"><span><span class="rh-turno q-' + esc(t.classe) + '">' + esc(t.texto) + "</span></span><strong>" + esc(t.nomes.join(", ")) + "</strong></div>";
+      }).join("");
+      if (!q.turnos.length) html += '<p class="suave mini">Ninguém na escala neste dia. Confira os horários em Escala &gt; Ajustar a escala.</p>';
+      if (q.fora.length) html += '<div class="linha-info"><span><span class="rh-turno q-folga">Fora</span></span><strong>' +
+        q.fora.map(function (x) { return esc(x.nome) + ' <small class="' + (x.classe === "falta" ? "texto-falta" : "suave") + '">(' + esc(x.texto.toLowerCase()) + ")</small>"; }).join(", ") + "</strong></div>";
+      if (q.turnos.length) html += '<div class="linha-info"><span class="suave">Horário sem ninguém</span>' + (q.descobertos.length ?
+        '<strong class="texto-falta">' + q.descobertos.map(function (d) { return RH.horaQuadro(hm(d.de)) + "–" + RH.horaQuadro(hm(d.ate)) + "h"; }).join(", ") + "</strong>"
+        : '<strong class="texto-ok">nenhum ✓</strong>') + "</div>";
+    }
+    el.innerHTML = html;
+  }
+  function hm(m) { return (m < 600 ? "0" : "") + Math.floor(m / 60) + ":" + (m % 60 < 10 ? "0" : "") + (m % 60); }
+
+  function desenharMesPessoas(at) {
+    var el = $("rh-mes");
+    if (!at.length) { el.hidden = true; return; }
+    el.hidden = false;
+    var c = ctx(), h = hoje();
+    var nomeMes = RH.MESES[+h.slice(5, 7) - 1];
+    function n(v, ruim) { return '<td class="num' + (!v ? " zero" : ruim ? " texto-falta" : "") + '">' + v + "</td>"; }
+    el.innerHTML = "<h2>" + esc(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)) + " até agora</h2>" +
+      '<div class="tabela-rolagem"><table class="rh-mes-tab"><thead><tr><th>Pessoa</th><th class="num">Faltas</th><th class="num">Atest.</th><th class="num">Folgas</th><th class="num">Banco</th></tr></thead><tbody>' +
+      at.map(function (f) {
+        var r = RF.resumoPessoa(c, f, h);
+        var b = (r.banco > 0 ? "+" : r.banco < 0 ? "−" : "") + RH.horas(Math.abs(r.banco));
+        return '<tr><td><button type="button" class="botao-texto" data-func-mes="' + esc(f.id) + '">' + esc(primeiroNome(f.nome)) + "</button></td>" +
+          n(r.faltas, true) + n(r.atestados) + n(r.folgas) + '<td class="num' + (!r.banco ? " zero" : r.banco < 0 ? " texto-falta" : "") + '">' + esc(b) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<div class="acoes"><a class="botao" href="#rh-resumo">Resumo para o contador</a><a class="botao" href="#rh-escala">Escala da semana</a></div>';
   }
 
   // Painel da pessoa tocada: atalhos e o resumo dela
@@ -896,6 +948,19 @@
     $("rh-cpf").addEventListener("blur", function () {
       var c = RF.soNumeros($("rh-cpf").value);
       if (c.length === 11) $("rh-cpf").value = RF.formatarCPF(c);
+    });
+    $("rh-semana-dias").addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-dia-pessoas]");
+      if (!b) return;
+      diaPessoas = b.dataset.diaPessoas;
+      desenharDiaPessoas();
+    });
+    $("rh-mes").addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-func-mes]");
+      if (!b) return;
+      pessoaId = b.dataset.funcMes;
+      desenharFuncionarios();
+      $("rh-pessoa").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("rh-lista").addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-func]");
