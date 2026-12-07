@@ -341,7 +341,7 @@
       catalogoProdutos: function (progresso) {
         var acao = "carregar o cadastro de produtos", todos = [];
         function pagina(de) {
-          return cliente.from("produtos").select("codigo, descricao, ean, preco_centavos").order("codigo").range(de, de + 999)
+          return cliente.from("produtos").select("codigo, descricao, ean, preco_centavos, unidade, estoque").order("codigo").range(de, de + 999)
             .then(resultado(acao), falhaRede(acao)).then(function (l) {
               todos = todos.concat(l || []);
               if (progresso) progresso(todos.length);
@@ -391,6 +391,43 @@
       desligarProduto: function (local, codigo) {
         return cliente.from("mapa_produtos").delete().eq("local", local).eq("codigo", codigo)
           .then(resultado("tirar o produto do lugar"), falhaRede("tirar o produto do lugar"));
+      },
+      // Coletor: coletas enviadas e códigos fora do cadastro (com foto na pasta privada coletor-fotos)
+      enviarColeta: function (linha) {
+        return cliente.from("coletas").upsert(linha, { onConflict: "id" }).then(resultado("enviar a coleta"), falhaRede("enviar a coleta"));
+      },
+      enviarPendente: function (p, foto) {
+        var acao = "enviar o produto fora do cadastro", caminho = foto ? "pendentes/" + p.id + ".jpg" : null;
+        var envio = foto ? cliente.storage.from("coletor-fotos").upload(caminho, foto, { contentType: "image/jpeg", upsert: true })
+          .then(resultado("enviar a foto"), falhaRede("enviar a foto")) : Promise.resolve();
+        return envio.then(function () {
+          return cliente.from("coletor_pendentes").upsert(Object.assign({}, p, { foto: caminho }), { onConflict: "id" })
+            .then(resultado(acao), falhaRede(acao));
+        });
+      },
+      coletasEnviadas: function (limite) {
+        return cliente.from("coletas").select("id, nome, tipo, produtos, unidades, criada_em, enviada_em, enviada_por, drive_em")
+          .order("enviada_em", { ascending: false }).limit(limite || 30).then(resultado("carregar as coletas"), falhaRede("carregar as coletas"));
+      },
+      coletaItens: function (idColeta) {
+        return cliente.from("coletas").select("*").eq("id", idColeta).single().then(resultado("abrir a coleta"), falhaRede("abrir a coleta"));
+      },
+      pendentesColetor: function () {
+        return cliente.from("coletor_pendentes").select("*").is("resolvido_em", null).order("criado_em", { ascending: false }).limit(200)
+          .then(resultado("carregar os pendentes"), falhaRede("carregar os pendentes"));
+      },
+      fotoPendente: function (caminho) {
+        return cliente.storage.from("coletor-fotos").createSignedUrl(caminho, 600).then(function (r) {
+          if (r.error) throw erroAmigavel(r.error, "abrir a foto");
+          return r.data.signedUrl;
+        }, falhaRede("abrir a foto"));
+      },
+      resolverPendente: function (p) {
+        var apagar = p.foto ? cliente.storage.from("coletor-fotos").remove([p.foto]).then(function () {}, function () {}) : Promise.resolve();
+        return apagar.then(function () {
+          return cliente.from("coletor_pendentes").update({ resolvido_em: new Date().toISOString(), foto: null }).eq("id", p.id)
+            .then(resultado("marcar como lançado"), falhaRede("marcar como lançado"));
+        });
       },
       paradosVendas: function (mes, limite) {
         var acao = "carregar os produtos parados";
@@ -748,7 +785,7 @@
       catalogoProdutos: function () {
         return Promise.resolve(Object.keys(produtosDemo).map(function (k) {
           var p = produtosDemo[k];
-          return { codigo: p.codigo, descricao: p.descricao, ean: p.ean, preco_centavos: p.preco_centavos };
+          return { codigo: p.codigo, descricao: p.descricao, ean: p.ean, preco_centavos: p.preco_centavos, unidade: p.unidade, estoque: p.estoque };
         }));
       },
       mapaLocais: function () { return Promise.resolve(ler("mapa_locais")); },
@@ -801,6 +838,34 @@
       },
       desligarProduto: function (local, codigo) {
         gravar("mapa_produtos", ler("mapa_produtos").filter(function (g) { return !(g.local === local && g.codigo === codigo); }));
+        return Promise.resolve(null);
+      },
+      enviarColeta: function (linha) {
+        var l = ler("coletas").filter(function (x) { return x.id !== linha.id; });
+        l.unshift(Object.assign({}, linha, { enviada_em: new Date().toISOString(), enviada_por: EMAIL, drive_em: null }));
+        gravar("coletas", l.slice(0, 50));
+        return Promise.resolve(null);
+      },
+      enviarPendente: function (p, foto) {
+        function salvar(dados) {
+          var l = ler("coletor_pendentes").filter(function (x) { return x.id !== p.id; });
+          l.unshift(Object.assign({}, p, { foto: dados, criado_em: new Date().toISOString(), criado_por: EMAIL, resolvido_em: null }));
+          gravar("coletor_pendentes", l);
+          return null;
+        }
+        if (!foto) return Promise.resolve(salvar(null));
+        return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(salvar(r.result)); }; r.readAsDataURL(foto); });
+      },
+      coletasEnviadas: function (limite) {
+        return Promise.resolve(ler("coletas").slice(0, limite || 30).map(function (x) { var y = Object.assign({}, x); delete y.itens; return y; }));
+      },
+      coletaItens: function (idColeta) { return Promise.resolve(ler("coletas").filter(function (x) { return x.id === idColeta; })[0] || null); },
+      pendentesColetor: function () { return Promise.resolve(ler("coletor_pendentes").filter(function (x) { return !x.resolvido_em; })); },
+      fotoPendente: function (caminho) { return Promise.resolve(caminho); },
+      resolverPendente: function (p) {
+        gravar("coletor_pendentes", ler("coletor_pendentes").map(function (x) {
+          return x.id === p.id ? Object.assign({}, x, { resolvido_em: new Date().toISOString(), foto: null }) : x;
+        }));
         return Promise.resolve(null);
       },
       paradosVendas: function (mes, limite) {

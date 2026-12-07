@@ -52,6 +52,10 @@ sistema/
   js/vendas.js      ← vendas do mês (puras + testes): lê a "Curva ABC de Produtos - Vendas" do Diamante (.xlsx, por
                       Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
   js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
+  js/coletor.js     ← coletor de código de barras (puras + testes): achar pelo código de barras/código, somar bipes, quantidade,
+                      resumo, TXT (provisório código;quantidade até chegar o exemplo do coletor do Diamante), nome do arquivo
+  js/coletor-tela.js ← tela "Coletor" (#coletor, Dia a dia): câmera/leitor Bluetooth/digitar, coleta guardada no celular
+                      (localStorage "veneza.coletas", cadastro em "veneza.catalogo"), fora do cadastro = foto + quantidade
   js/compras.js     ← lista de compras (puras + testes): venda por dia (Curva ABC do mês), dias que o estoque dura (estoque do
                       cadastro menos a venda desde a data dele), quanto comprar para 7/15/30 dias, custo estimado, estoque negativo
   js/compras-tela.js ← tela "Lista de compras" (#compras): Vai acabar, Acabou, Estoque negativo; filtro de curva; WhatsApp/Copiar
@@ -118,6 +122,8 @@ supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função 
 supabase/mapa.sql ← mapa_locais (setor, módulos, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar, com
                       módulo e prateleira) e as funções
                       mapa_vendas e mapa_produtos_do_local (rodar depois do vendas.sql)
+supabase/coletor.sql ← coletas (enviadas pelo celular) e coletor_pendentes (código fora do cadastro + foto na pasta privada
+                      coletor-fotos, ~60 KB, apagada quando o Italo marca "Já lancei")
 supabase/escuta.sql ← Veneza Escuta: tabelas, funções, RLS e pasta privada de fotos (rodar
                       depois do schema.sql; pode rodar de novo)
 supabase/testes/    ← Supabase simulado + testes SQL (caixa.test.sql, escuta.test.sql; só para
@@ -288,6 +294,14 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   foto/bipar/busca que já põem ali (`db.posicionarProdutos`). Depois: mapa de calor por câmera. A ficha do produto
   ficou para o fim (pedido do Italo).
 
+- **Coletor** (dez/2026, no lugar do coletor pago do Diamante): nova coleta (nome, para quê, cada bipe soma 1 ou pergunta a
+  quantidade), bipar pela câmera, leitor Bluetooth (funciona como teclado no campo) ou digitando; tudo fica no celular até
+  "Enviar para o sistema" (funciona sem internet). Código fora do cadastro: foto do produto (reduzida no aparelho) + quantidade →
+  "Fora do cadastro (para lançar)"; "Já lancei" apaga a foto. Falta: o formato do TXT do Diamante (o Italo vai mandar o exemplo)
+  e a ida do arquivo para uma pasta do Drive da loja pelo Apps Script (o Google Drive para computador leva ao PC).
+  Próximo pedido: inventário rotativo dos funcionários (login restrito só com Coletor e "Minhas contagens"; muda a regra
+  "sem acesso dos funcionários", só para essas telas).
+
 ### RH
 - Dados dos funcionários **só no banco** (nunca no código nem nos testes: nomes inventados). Ficha completa
   (nov/2026, decisão do Italo: "todos os dados necessários"): nome, função, turma, admissão, nascimento,
@@ -380,6 +394,8 @@ psql -d teste -f supabase/vendas.sql
 psql -d teste -f supabase/testes/vendas.test.sql   # idem (vendas do mês)
 psql -d teste -f supabase/mapa.sql
 psql -d teste -f supabase/testes/mapa.test.sql     # idem (mapa da loja)
+psql -d teste -f supabase/coletor.sql
+psql -d teste -f supabase/testes/coletor.test.sql  # idem (coletor)
 ```
 
 ## Publicar

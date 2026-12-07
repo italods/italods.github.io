@@ -213,13 +213,13 @@
 
   var ABAS_CAIXA = ["caixa", "conferir"];
   var ABAS_HISTORICO = ["historico", "movimentos", "relatorio"];
-  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", compras: "compras", mapa: "mapa", configuracoes: "config" };
+  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", compras: "compras", mapa: "mapa", coletor: "coletor", configuracoes: "config" };
   var ABAS_ESCUTA = ["escuta", "escuta-mensagens", "escuta-plaquinhas", "escuta-catalogo"];
   var ABAS_CARTOES = ["cartoes", "cartoes-taxas"];
   var ABAS_RH = ["rh", "rh-escala", "rh-ocorrencias", "rh-banco", "rh-ferias", "rh-custos", "rh-saude", "rh-resumo"];
   var ABAS_VISAO = ["visao"];
   var ABAS = ABAS_VISAO.concat(ABAS_CAIXA, ABAS_HISTORICO, Object.keys(ABAS_SOLTAS), ABAS_ESCUTA, ABAS_CARTOES, ABAS_RH);
-  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", compras: "Lista de compras", mapa: "Mapa da loja",
+  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", compras: "Lista de compras", mapa: "Mapa da loja", coletor: "Coletor",
     config: "Configurações", cartoes: "Cartões", escuta: "Veneza Escuta", rh: "Funcionários" };
   function moduloDaAba(aba) {
     if (ABAS_SOLTAS[aba]) return ABAS_SOLTAS[aba];
@@ -274,6 +274,7 @@
     var mudou = abaAtual !== aba;
     abaAtual = aba;
     if (!mudou) return;
+    if (aba !== "coletor") window.ColetorTela.sair();
     window.scrollTo(0, 0);
     if (modulo === "visao") { window.Visao.mostrar(); return; }
     if (modulo === "escuta") { window.EscutaAdmin.mostrar(aba); return; }
@@ -290,6 +291,7 @@
     if (aba === "vendas") window.VendasTela.mostrar();
     if (aba === "compras") window.ComprasTela.mostrar();
     if (aba === "mapa") window.MapaTela.mostrar();
+    if (aba === "coletor") window.ColetorTela.mostrar();
   }
 
   /* ========================= Módulo 1: Conferência ========================= */
@@ -2017,6 +2019,7 @@
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
     window.PrateleiraTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
+    window.ColetorTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.MapaTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl
     });

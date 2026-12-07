@@ -191,6 +191,7 @@
       });
     },
     lerFotos: lerFotos,
-    bipar: bipar
+    bipar: bipar,
+    criarDetector: criarDetector
   };
 })();

@@ -35,7 +35,8 @@
     (produtos || []).forEach(function (p) {
       var ps = {}, lista = [];
       palavras(p.descricao).forEach(function (w) { if (!ps[w]) { ps[w] = true; lista.push(w); } });
-      ix.produtos[p.codigo] = { codigo: p.codigo, descricao: p.descricao, preco: p.preco_centavos, palavras: lista };
+      ix.produtos[p.codigo] = { codigo: p.codigo, descricao: p.descricao, preco: p.preco_centavos, ean: p.ean || "", unidade: p.unidade || "",
+        estoque: p.estoque == null ? null : Number(p.estoque), palavras: lista };
       lista.forEach(function (w) { (ix.palavras[w] || (ix.palavras[w] = [])).push(p.codigo); });
       var e = semZeros(p.ean);
       if (e.length >= 6) (ix.porEan[e] || (ix.porEan[e] = [])).push(p.codigo);
