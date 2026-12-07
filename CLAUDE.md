@@ -277,11 +277,17 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   "Enviar arquivo" (#importar): primeiro escolhe o tipo (cupom, Cielo, extrato, produtos; lembra o último) e só aparece
   aquele bloco. Máquinas, troca de máquina, Drive e "Já importado" ficam em Configurações (#configuracoes).
   Produtos (#produtos): busca por nome (todas as palavras), código ou código de barras.
+  **Ordem do menu** (dez/2026): Configurações > "Ordem do menu" (`js/menu-ordem.js`, ↑/↓, passa de grupo pelo título) em
+  `configuracoes.menu_ordem` (máx. 500 caracteres) + cópia no aparelho ("veneza.menu.ordem"). Item novo no menu entra sozinho.
 - **Início** (dez/2026, mistura dos modelos A e B que o Italo escolheu): atalhos (Contar o caixa, Enviar arquivo, Conferir o dia,
   Lista de compras); números: Vendido no último dia com cupom (`Painel.vendidoNoDia`), Dinheiro, Vendido no mês (vendas_mensais) e
   Vai acabar (curva A, `Compras.calcular` com 15 dias); "O que fazer" = `Painel.atencao` + compras + aniversário, separado por
   `Painel.tarefas` em Agora (caixa/arquivos do dia) e Quando der, cada linha com o botão que resolve; "Feito hoje"
   (`Painel.feitosHoje`); gráfico da diferença por dia ao lado.
+  Contagem do inventário terminada pelo funcionário entra em Agora (`Painel.contagensTerminadas`, abre o resultado dela).
+  Cada item tem três pontinhos: "<ação> agora", "Lembrar amanhã" e "Ocultar" (`Painel.filtrarAdiados`, guardado no aparelho em
+  "veneza.inicio.adiados"; "Mostrar de novo" desfaz). "Esconder valores" (`Painel.ocultarValores`, "veneza.inicio.ocultar") troca
+  os R$ por R$ ••• e esconde o gráfico.
 - **Funcionários** (dez/2026, modelo A): abas Pessoas (#rh), Escala, Lançar (#rh-ocorrencias), Resumo do mês. Pessoas = um cartão
   por funcionário com como está hoje (`RHFolha.hojeDoFuncionario`); tocar abre o painel da pessoa (`RHFolha.resumoPessoa`: faltas,
   atestados, folgas no mês, banco de horas, férias, exame; "Lançar" já escolhe a pessoa; "Ficha completa"), Avisos do RH e "Mais"

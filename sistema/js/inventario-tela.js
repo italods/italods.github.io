@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var I = window.Inventario, M = window.Mapa;
-  var u = null;
+  var u = null, abrirDepois = null;
   var estado = { vista: "lista", origem: "lugar", local: "G1-a", de: "", ate: "", limite: 30, responsavel: "", prazo: "", nome: "",
     previa: null, marcados: {}, busca: null, termo: "", contagens: null, acessos: null, aberta: null, itens: null };
 
@@ -32,6 +32,7 @@
     desenhar();
     Promise.all([u.db.acessosFuncionarios(), u.db.inventarios()]).then(function (r) {
       estado.acessos = r[0] || []; estado.contagens = r[1] || [];
+      if (abrirDepois) { var id = abrirDepois; abrirDepois = null; if (estado.contagens.some(function (c) { return c.id === id; })) { abrir(id); return; } }
       var ativos = estado.acessos.filter(function (a) { return a.ativo; });
       if (!estado.responsavel && ativos.length) estado.responsavel = ativos[0].email;
       desenhar();
@@ -300,6 +301,8 @@
         if (r && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); abrir(r.dataset.abrir); }
       });
     },
-    mostrar: mostrar
+    mostrar: mostrar,
+    // Início > "terminou a contagem": abre o resultado dela quando a tela carregar
+    abrirAoMostrar: function (id) { abrirDepois = id; }
   };
 })();

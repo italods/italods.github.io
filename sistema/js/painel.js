@@ -165,6 +165,7 @@
     if (/^#conferir/.test(link)) return "Conferir";
     if (/^#escuta/.test(link)) return "Ler";
     if (/^#compras/.test(link)) return "Lista";
+    if (/^#inventario/.test(link)) return "Conferir";
     return "Ver";
   }
 
@@ -177,9 +178,46 @@
     (itens || []).forEach(function (x) {
       var dia = /^#(caixa|importar|conferir|historico)/.test(x.link || "");
       var y = Object.assign({}, x, { acao: acaoDe(x.link || "") });
-      if (dia && (x.nivel !== "info" || /^#caixa/.test(x.link))) r.agora.push(y); else r.depois.push(y);
+      if (x.agora || (dia && (x.nivel !== "info" || /^#caixa/.test(x.link)))) r.agora.push(y); else r.depois.push(y);
     });
     return r;
+  }
+
+  // Contagens do inventário que o funcionário terminou e ainda não foram fechadas: entram em "Agora" para conferir
+  function contagensTerminadas(inventarios, nomeDe) {
+    return (inventarios || []).filter(function (c) { return c.situacao === "terminada"; }).map(function (c) {
+      var it = c.inventario_itens || [], contados = it.filter(function (x) { return x.contado != null && !x.nao_achou; }).length,
+        nao = it.filter(function (x) { return x.nao_achou; }).length, quem = (nomeDe && nomeDe(c.responsavel)) || "O funcionário";
+      return { nivel: "aviso", icone: "ok", agora: true, link: "#inventario", inventario: c.id, chave: "inv:" + c.id,
+        titulo: quem + " terminou a contagem \u201c" + c.nome + "\u201d",
+        detalhe: contados + (contados === 1 ? " produto contado" : " produtos contados") + (nao ? " · " + nao + " não achou" : "") + ". Veja o que bateu e o que ficou diferente." };
+    });
+  }
+
+  /*
+   * Itens que o Italo mandou para depois (três pontinhos): adiados = { chave: "AAAA-MM-DD" (volta nesse dia) ou "sempre" (ocultado) }.
+   * A chave é x.chave ou o título (mudou o texto, é outra coisa e aparece de novo).
+   */
+  function chaveDe(x) { return x.chave || x.titulo; }
+  function filtrarAdiados(itens, adiados, hoje) {
+    var r = { mostrar: [], escondidos: [] };
+    (itens || []).forEach(function (x) {
+      var a = adiados && adiados[chaveDe(x)];
+      if (a && (a === "sempre" || a > hoje)) r.escondidos.push(x); else r.mostrar.push(x);
+    });
+    return r;
+  }
+  // Limpa o que já venceu ou não existe mais (para o localStorage não crescer)
+  function limparAdiados(adiados, itens, hoje) {
+    var vivos = {}, o = {};
+    (itens || []).forEach(function (x) { vivos[chaveDe(x)] = true; });
+    Object.keys(adiados || {}).forEach(function (k) { if (vivos[k] && (adiados[k] === "sempre" || adiados[k] > hoje)) o[k] = adiados[k]; });
+    return o;
+  }
+
+  // "Esconder valores": troca todo valor em reais do texto por R$ •••
+  function ocultarValores(texto) {
+    return String(texto == null ? "" : texto).replace(/R\$\s?-?[\d.]+(,\d{2})?( mil)?/g, "R$ •••");
   }
 
   // Feito hoje: fechamentos do dia (com a diferença, ou "falta o cupom")
@@ -196,5 +234,6 @@
   }
 
   return { somarDias: somarDias, diasEntre: diasEntre, diferencasPorDia: diferencasPorDia, indicadores: indicadores, atencao: atencao,
-    vendidoNoDia: vendidoNoDia, tarefas: tarefas, acaoDe: acaoDe, feitosHoje: feitosHoje };
+    vendidoNoDia: vendidoNoDia, tarefas: tarefas, acaoDe: acaoDe, feitosHoje: feitosHoje, contagensTerminadas: contagensTerminadas,
+    chaveDe: chaveDe, filtrarAdiados: filtrarAdiados, limparAdiados: limparAdiados, ocultarValores: ocultarValores };
 });

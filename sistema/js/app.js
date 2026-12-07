@@ -2025,6 +2025,7 @@
     window.InventarioTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.AcessoTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
     window.CopiaTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado });
+    window.MenuOrdem.iniciar({ db: db, mostrarErro: mostrarErro, escapar: escapar });
     window.MapaTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
@@ -2036,7 +2037,7 @@
       brl: brl, caixas: CAIXAS, nomeCaixa: nomeCaixa, dataBR: C.dataBR, horaCurta: C.horaCurta, hojeISO: hojeISO
     });
     var painelEscuta = window.EscutaBanco.criarPainel(db.cliente, DEMO);
-    window.Visao.iniciar({ db: db, escapar: escapar, hojeISO: hojeISO, dataBR: C.dataBR, caixas: CAIXAS, mostrarErro: mostrarErro,
+    window.Visao.iniciar({ db: db, escapar: escapar, hojeISO: hojeISO, dataBR: C.dataBR, caixas: CAIXAS, mostrarErro: mostrarErro, toast: toast,
       escuta: painelEscuta });
     window.EscutaAdmin.iniciar({
       banco: painelEscuta,

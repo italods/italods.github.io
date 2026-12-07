@@ -109,3 +109,28 @@ test("início: vendido no último dia com cupom, lista do que fazer e feito hoje
   assert.deepEqual(f.map((x) => x.titulo), ["Caixa 1 fechado: bateu", "Caixa 2 fechado: falta o cupom"]);
   assert.equal(f[0].detalhe, "20:00 · FULANO");
 });
+
+test("contagem terminada, adiar/ocultar e esconder valores", () => {
+  const inv = [
+    { id: "a", nome: "Estoque negativo", situacao: "terminada", responsavel: "x@func", inventario_itens: [{ contado: 2 }, { contado: 0 }, { nao_achou: true }] },
+    { id: "b", nome: "Curva A", situacao: "aberta", responsavel: "x@func", inventario_itens: [] },
+    { id: "c", nome: "Velha", situacao: "fechada", responsavel: "x@func", inventario_itens: [] }
+  ];
+  const l = P.contagensTerminadas(inv, () => "Fulano");
+  assert.equal(l.length, 1);
+  assert.equal(l[0].titulo, "Fulano terminou a contagem “Estoque negativo”");
+  assert.match(l[0].detalhe, /^2 produtos contados · 1 não achou/);
+  const t = P.tarefas(l);
+  assert.equal(t.agora.length, 1);
+  assert.equal(t.agora[0].acao, "Conferir");
+
+  const itens = [{ titulo: "A" }, { titulo: "B", chave: "k" }, { titulo: "C" }];
+  const f = P.filtrarAdiados(itens, { A: "2026-12-08", k: "sempre", C: "2026-12-07" }, "2026-12-07");
+  assert.deepEqual(f.mostrar.map((x) => x.titulo), ["C"]);
+  assert.equal(f.escondidos.length, 2);
+  assert.deepEqual(P.limparAdiados({ A: "2026-12-08", k: "sempre", C: "2026-12-07", Z: "sempre" }, itens, "2026-12-07"), { A: "2026-12-08", k: "sempre" });
+
+  assert.equal(P.ocultarValores("Falta de R$ 54,38"), "Falta de R$ •••");
+  assert.equal(P.ocultarValores("R$ 1.234 mil · custo estimado R$ 12.345,67."), "R$ ••• · custo estimado R$ •••.");
+  assert.equal(P.ocultarValores("3 caixas"), "3 caixas");
+});
