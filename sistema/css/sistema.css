@@ -1110,6 +1110,7 @@ thead th { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em
 .cx-troco .botao { width: 100%; }
 
 /* Vendas do mês */
+.compras-controles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 420px; margin: 10px 0 12px; }
 .vendas-topo { max-width: 320px; margin-bottom: 12px; }
 .vendas-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .vendas-filtro {

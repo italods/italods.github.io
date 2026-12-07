@@ -322,6 +322,22 @@
         return proximo(null);
       },
       // Cadastro inteiro (só o necessário para reconhecer produtos na foto da prateleira)
+      // Lista de compras: estoque dos produtos vendidos (em lotes) e os de estoque negativo
+      estoqueDosProdutos: function (codigos) {
+        var acao = "carregar o estoque", lotes = [], todos = [];
+        for (var i = 0; i < codigos.length; i += 150) lotes.push(codigos.slice(i, i + 150));
+        return lotes.reduce(function (p, lote) {
+          return p.then(function () {
+            return cliente.from("produtos").select("codigo, descricao, unidade, estoque, estoque_em, preco_centavos").in("codigo", lote)
+              .then(resultado(acao), falhaRede(acao)).then(function (l) { todos = todos.concat(l || []); });
+          });
+        }, Promise.resolve()).then(function () { return todos; });
+      },
+      produtosNegativos: function () {
+        var acao = "carregar o estoque negativo";
+        return cliente.from("produtos").select("codigo, descricao, unidade, estoque, estoque_em, preco_centavos").lt("estoque", 0)
+          .order("estoque").limit(2000).then(resultado(acao), falhaRede(acao));
+      },
       catalogoProdutos: function (progresso) {
         var acao = "carregar o cadastro de produtos", todos = [];
         function pagina(de) {
@@ -710,6 +726,13 @@
       },
       listarVendas: function (mes) { return Promise.resolve((vendasDemo[mes] || []).slice()); },
       mesesVendas: function () { return Promise.resolve(Object.keys(vendasDemo).sort().reverse()); },
+      estoqueDosProdutos: function (codigos) {
+        return Promise.resolve(codigos.filter(function (c) { return produtosDemo[c]; }).map(function (c) { return produtosDemo[c]; }));
+      },
+      produtosNegativos: function () {
+        return Promise.resolve(Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; })
+          .filter(function (p) { return p.estoque != null && Number(p.estoque) < 0; }));
+      },
       catalogoProdutos: function () {
         return Promise.resolve(Object.keys(produtosDemo).map(function (k) {
           var p = produtosDemo[k];

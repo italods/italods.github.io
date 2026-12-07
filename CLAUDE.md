@@ -52,6 +52,9 @@ sistema/
   js/vendas.js      ← vendas do mês (puras + testes): lê a "Curva ABC de Produtos - Vendas" do Diamante (.xlsx, por
                       Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
   js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
+  js/compras.js     ← lista de compras (puras + testes): venda por dia (Curva ABC do mês), dias que o estoque dura (estoque do
+                      cadastro menos a venda desde a data dele), quanto comprar para 7/15/30 dias, custo estimado, estoque negativo
+  js/compras-tela.js ← tela "Lista de compras" (#compras): Vai acabar, Acabou, Estoque negativo; filtro de curva; WhatsApp/Copiar
   js/mapa.js        ← mapa da loja (puras + testes): planta em escala (cm, da "Planta-Baixa-Veneza"), lugares (faces a/b e
                       ponta das gôndolas, paredes, horti, freezers, caixas...), SVG em pé (celular) ou deitado (tela larga)
   js/mapa-tela.js   ← tela "Mapa da loja" (#mapa): cores pelas vendas do mês, anotação do lugar e ligar produtos
@@ -258,6 +261,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   `lucro_centavos` null, fora da margem. Produto vendido em duas unidades (UN e KG) vem em duas linhas: soma numa só.
   Tela #vendas (Gestão): Vendido, Lucro bruto, Curva A, Parados + listas Mais vendidos, Mais lucro, Margem baixa (<10%),
   Sem custo e Parados (`vendas_parados`, pelo estoque do último cadastro de produtos).
+- **Lista de compras** (dez/2026): #compras em Gestão, sem tabela nova (vendas_mensais + produtos). Vai acabar = tem estoque e não
+  dá para a cobertura; Acabou = vendeu no mês e estoque ≤ 0; Estoque negativo = nota não lançada no Diamante. Compra arredonda para
+  cima (KG de 0,5 em 0,5); custo = (venda − lucro)/quantidade do mês. Tudo estimativa, dita na tela.
 - **Mapa da loja** (dez/2026, 3ª etapa): a planta fica em `mapa.js` (medidas da planta baixa que o Italo mandou; mudou a loja,
   mude lá sem reusar ids). Tocar num lugar abre o painel: setor/prateleiras/observação (`mapa_locais`) e produtos ligados
   (`mapa_produtos`; busca + "Ligar os N encontrados"). As cores são as vendas do mês dos produtos ligados (4 níveis pelo maior

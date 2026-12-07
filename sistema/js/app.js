@@ -213,13 +213,13 @@
 
   var ABAS_CAIXA = ["caixa", "conferir"];
   var ABAS_HISTORICO = ["historico", "movimentos", "relatorio"];
-  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", mapa: "mapa", configuracoes: "config" };
+  var ABAS_SOLTAS = { importar: "enviar", produtos: "produtos", vendas: "vendas", compras: "compras", mapa: "mapa", configuracoes: "config" };
   var ABAS_ESCUTA = ["escuta", "escuta-mensagens", "escuta-plaquinhas", "escuta-catalogo"];
   var ABAS_CARTOES = ["cartoes", "cartoes-taxas"];
   var ABAS_RH = ["rh", "rh-escala", "rh-ocorrencias", "rh-banco", "rh-ferias", "rh-custos", "rh-saude", "rh-resumo"];
   var ABAS_VISAO = ["visao"];
   var ABAS = ABAS_VISAO.concat(ABAS_CAIXA, ABAS_HISTORICO, Object.keys(ABAS_SOLTAS), ABAS_ESCUTA, ABAS_CARTOES, ABAS_RH);
-  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", mapa: "Mapa da loja",
+  var TITULOS = { visao: "Início", caixa: "Caixa", historico: "Histórico", enviar: "Enviar arquivo", produtos: "Produtos", vendas: "Vendas do mês", compras: "Lista de compras", mapa: "Mapa da loja",
     config: "Configurações", cartoes: "Cartões", escuta: "Veneza Escuta", rh: "Funcionários" };
   function moduloDaAba(aba) {
     if (ABAS_SOLTAS[aba]) return ABAS_SOLTAS[aba];
@@ -288,6 +288,7 @@
     if (aba === "configuracoes") { window.ImportarCielo.mostrar(); window.CuponsDiamante.mostrar(); window.AvisosTela.mostrar(); }
     if (aba === "produtos") window.ImportarCielo.mostrarProdutos();
     if (aba === "vendas") window.VendasTela.mostrar();
+    if (aba === "compras") window.ComprasTela.mostrar();
     if (aba === "mapa") window.MapaTela.mostrar();
   }
 
@@ -2011,6 +2012,7 @@
       brl: brl, caixas: CAIXAS, nomeCaixa: nomeCaixa, dataBR: C.dataBR, horaCurta: C.horaCurta, lerTextoPdf: lerTextoPdf,
       aoGravar: function () { relatorioGerado = false; }
     });
+    window.ComprasTela.iniciar({ db: db, escapar: escapar, brl: brl, copiar: copiar, mostrarErro: mostrarErro });
     window.VendasTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
