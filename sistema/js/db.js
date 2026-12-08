@@ -259,7 +259,7 @@
       },
       // Vendas lidas do CSV. Venda que já existe (mesma chave) é ignorada. Devolve quantas entraram.
       importarCielo: function (vendas) { return importarSemDuplicar("cielo_vendas", CAMPOS_CIELO, vendas, "gravar as vendas da Cielo"); },
-      listarCielo: function (f) { return listarTudo("cielo_vendas", CAMPOS_CIELO, f, "carregar as vendas da Cielo"); },
+      listarCielo: function (f) { return listarTudo("cielo_vendas", CAMPOS_CIELO, f, "carregar as vendas da Cielo").then(window.Cielo.corrigirForma); },
       importarBanco: function (l) { return importarSemDuplicar("banco_lancamentos", CAMPOS_BANCO, l, "gravar o extrato do banco"); },
       // Cadastro de produtos do Diamante: o mesmo código atualiza descrição, preço e estoque
       importarProdutos: function (lista, progresso) {
@@ -1100,7 +1100,7 @@
           return (!f.de || v.data_pagamento >= f.de) && (!f.ate || v.data_pagamento <= f.ate);
         }));
       },
-      listarCielo: function (f) { return listarDemo("cielo", f); }
+      listarCielo: function (f) { return listarDemo("cielo", f).then(window.Cielo.corrigirForma); }
     };
     function importarDemo(nome, campos, vendas) {
         var lista = ler(nome), chaves = {};

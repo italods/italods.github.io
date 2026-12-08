@@ -209,6 +209,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   caixa padrão); `maquina_trocas` = máquina em outro caixa num dia (horário opcional). No fechamento
   com cupom, o quadro "Conferência por forma" compara débito, crédito e PIX da maquininha do cupom
   (vendas + recebimentos) com a Cielo do caixa e dia. Na tela, mostrar só o final da máquina.
+  Desde 04/11/2026 a Cielo manda o PIX da maquininha como "QR Code Dinâmico" com bandeira "Pix": `Cielo.formaDe` olha a bandeira,
+  as já gravadas como "outro" são corrigidas na leitura (`Cielo.corrigirForma` em `db.listarCielo`) e a `chave` continua pela regra
+  antiga (forma escrita) para reimportar não duplicar.
 - **Banco do Brasil**: aba Importar lê o extrato CSV e grava em `banco_lancamentos` só as
   **entradas** (saídas e saldos são descartados no aparelho). A data/hora vem da descrição
   ("DD/MM HH:MM DOC NOME"), não do lançamento. CPF/CNPJ dos pagadores nunca são gravados (só

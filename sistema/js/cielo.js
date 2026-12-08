@@ -68,12 +68,20 @@
     return null;
   }
 
-  function formaDe(texto) {
+  // Desde 04/11/2026 a Cielo manda o PIX da maquininha como "QR Code Dinâmico" com a bandeira "Pix": a bandeira também decide
+  function formaDe(texto, bandeira) {
     var t = normal(texto);
+    if (normal(bandeira) === "pix") return "pix";
     if (t.indexOf("pix") >= 0) return "pix";
     if (t.indexOf("debito") >= 0) return "debito";
     if (t.indexOf("credito") >= 0) return "credito";
     return "outro";
+  }
+
+  // Vendas já gravadas como "outro" com a bandeira Pix (QR Code Dinâmico): são PIX da maquininha (corrige na leitura)
+  function corrigirForma(lista) {
+    (lista || []).forEach(function (v) { if (v && v.forma === "outro" && normal(v.bandeira) === "pix") v.forma = "pix"; });
+    return lista;
   }
 
   // Chave única da venda (não duplica ao importar de novo)
@@ -136,7 +144,7 @@
       var venda = {
         data: m[3] + "-" + m[2] + "-" + m[1],
         hora: hora.slice(0, 5),
-        forma: formaDe(formaOriginal),
+        forma: formaDe(formaOriginal, campo(cols, "bandeira")),
         forma_original: formaOriginal.slice(0, 60),
         parcelas: parc > 0 && parc < 100 ? parc : 1,
         bandeira: campo(cols, "bandeira").slice(0, 40),
@@ -151,7 +159,8 @@
         pagador: D.abreviarNome(campo(cols, "pagador"))
       };
       if (venda.forma !== "pix") venda.pagador = "";
-      venda.chave = chaveVenda(venda);
+      // a chave segue a regra antiga (só pela forma escrita) para não duplicar o que já foi importado como "outro"
+      venda.chave = chaveVenda(Object.assign({}, venda, { forma: formaDe(formaOriginal) }));
       res.vendas.push(venda);
       if (!res.de || venda.data < res.de) res.de = venda.data;
       if (!res.ate || venda.data > res.ate) res.ate = venda.data;
@@ -246,6 +255,7 @@
     dividir: dividir,
     centavos: centavos,
     formaDe: formaDe,
+    corrigirForma: corrigirForma,
     chaveVenda: chaveVenda,
     lerCsv: lerCsv,
     conferirTotalizador: conferirTotalizador,

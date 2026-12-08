@@ -161,3 +161,11 @@ test("compara o cupom com a Cielo por forma", () => {
   assert.deepEqual(CI.compararComCupom(null, {}), []);
   assert.equal(CI.compararComCupom(cupom, null)[0].encontrado, 0, "sem Cielo importada, encontrado = 0");
 });
+
+test("PIX como QR Code Dinâmico (bandeira Pix) vira pix, sem mudar a chave antiga", () => {
+  assert.equal(CI.formaDe("QR Code Dinâmico", "Pix"), "pix");
+  assert.equal(CI.formaDe("QR Code Dinâmico"), "outro");
+  assert.equal(CI.formaDe("Débito à vista", "Visa"), "debito");
+  const l = CI.corrigirForma([{ forma: "outro", bandeira: "Pix" }, { forma: "outro", bandeira: "Ticket" }, { forma: "debito", bandeira: "Elo" }]);
+  assert.deepEqual(l.map((v) => v.forma), ["pix", "outro", "debito"]);
+});
