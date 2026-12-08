@@ -395,6 +395,10 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - Busca do cliente (dez/2026, pedido do Italo): `escuta_buscar_produtos` mostra o catálogo da Escuta primeiro e depois o
   cadastro de produtos (`produtos`: só descrição e código de barras, nunca preço/estoque; com estoque antes; sem repetir EAN do
   catálogo; `fonte` = "cadastro", `id` null). Índice trigram `produtos_escuta_busca_idx`.
+- **Fotos dos produtos do cadastro** (dez/2026): Catálogo > "Buscar fotos" (`escuta-admin.js`, `fotosBuscar`) pega os produtos em uso
+  (estoque ≠ 0 ou vendidos no último mês) com código de barras real (8/12/13 sem os zeros; começando com 2 = balança, fora),
+  pergunta ao Open Food Facts um por vez (~85/min) e, se tem foto, grava no catálogo com o NOME DO CADASTRO e o `codigo_barras`
+  igual ao do cadastro (14 dígitos com zeros), para a busca do cliente não repetir. Já procurados ficam em "veneza.escuta.fotos".
 - Nome/telefone são apagados 12 meses após o envio (dentro de `escuta_enviar`).
 - Open Food Facts: consultado só pelo administrador (aba Catálogo), nunca a cada letra do cliente;
   busca por nome no máximo a cada 7 s (limite da API: 10/min). O cliente busca no catálogo local.

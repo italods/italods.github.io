@@ -540,6 +540,119 @@
     });
   }
 
+  // ---- Fotos dos produtos do cadastro (dez/2026, pedido do Italo): para cada produto em uso com código de barras,
+  // pergunta ao Open Food Facts (1 por vez, ~85 por minuto, abaixo do limite de 100) e, se tem foto, põe no catálogo da
+  // Escuta com o NOME DO CADASTRO e o código de barras igual ao do cadastro (assim a busca do cliente não repete o produto).
+  // O que já foi tentado fica guardado no aparelho ("veneza.escuta.fotos"): parar e continuar depois não repete.
+  var FOTOS_CHAVE = "veneza.escuta.fotos";
+  var fotosRodando = false, fotosParar = false;
+
+  function fotosFeitos() {
+    try { return JSON.parse(localStorage.getItem(FOTOS_CHAVE) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function fotosGuardar(f) { try { localStorage.setItem(FOTOS_CHAVE, JSON.stringify(f)); } catch (e) { /* cheio: segue */ } }
+
+  // Código de barras de verdade (8, 12 ou 13 números sem os zeros da frente); códigos internos (balança, "30") ficam de fora
+  function eanParaBusca(ean) {
+    var c = String(ean || "").replace(/\D/g, "").replace(/^0+/, "");
+    if (!/^(\d{8}|\d{12}|\d{13})$/.test(c) || /^2/.test(c)) return null;
+    return c;
+  }
+
+  function fotosCandidatos() {
+    var db = u.db;
+    return Promise.all([
+      db.catalogoProdutos(),
+      db.mesesVendas().then(function (m) { return m && m.length ? db.listarVendas(m[0]) : []; })
+    ]).then(function (r) {
+      var vendido = {};
+      (r[1] || []).forEach(function (v) { vendido[v.codigo] = (vendido[v.codigo] || 0) + (v.total_centavos || 0); });
+      return (r[0] || []).filter(function (p) {
+        return eanParaBusca(p.ean) && ((+p.estoque || 0) !== 0 || vendido[p.codigo]);
+      }).map(function (p) { return { ean: String(p.ean).replace(/\D/g, ""), busca: eanParaBusca(p.ean), nome: p.descricao, venda: vendido[p.codigo] || 0 }; })
+        .sort(function (a, b) { return b.venda - a.venda; });
+    });
+  }
+
+  function fotosTexto(t) { $("esc-fotos-status").innerHTML = t; }
+
+  function fotosResumo() {
+    if (fotosRodando) return;
+    var f = fotosFeitos(), com = 0, sem = 0;
+    Object.keys(f).forEach(function (k) { if (f[k] === 1) com++; else sem++; });
+    fotosTexto(com + sem ? "Já procurados neste aparelho: <strong>" + (com + sem) + "</strong> (" + com + " com foto)." : "");
+  }
+
+  function fotosBuscar() {
+    if (fotosRodando) { fotosParar = true; return; }
+    u.limparErro();
+    var botao = $("esc-fotos-buscar");
+    fotosRodando = true; fotosParar = false;
+    botao.textContent = "Parar";
+    fotosTexto("Carregando o cadastro…");
+    var feitos = fotosFeitos(), lote = [], achou = 0, feitosAgora = 0, falhasSeguidas = 0, lista = [];
+
+    function gravarLote() {
+      if (!lote.length) return Promise.resolve();
+      var envio = lote; lote = [];
+      return banco.catalogoSalvar(envio);
+    }
+    function fim(msg) {
+      return gravarLote().then(function () {
+        fotosRodando = false;
+        botao.textContent = "Buscar fotos";
+        fotosTexto(msg);
+        atualizarCatalogo();
+      }, function (e) { fotosRodando = false; botao.textContent = "Buscar fotos"; u.mostrarErro(e); });
+    }
+    function proximo(i) {
+      if (fotosParar) return fim("Parado. " + achou + " foto(s) novas nesta vez. Toque em Buscar fotos para continuar de onde parou.");
+      if (i >= lista.length) return fim("Pronto. " + achou + " foto(s) novas nesta vez. Os produtos sem foto continuam aparecendo para o cliente, só sem imagem.");
+      var p = lista[i];
+      fotosTexto("Procurando " + (i + 1) + " de " + lista.length + " · <strong>" + achou + "</strong> com foto<br><span class=\"suave mini\">" + esc(p.nome) + "</span>");
+      var comeco = Date.now();
+      return fetch(OFF + "/api/v2/product/" + p.busca + ".json?fields=" + OFF_CAMPOS).then(function (r) {
+        if (r.status === 429) throw new Error("limite");
+        if (!r.ok && r.status !== 404) throw new Error("http " + r.status);
+        return r.status === 404 ? null : r.json();
+      }).then(function (j) {
+        falhasSeguidas = 0;
+        var prod = j && j.status === 1 && j.product ? produtoOFF(j.product) : null;
+        if (prod && prod.imagem_url) {
+          lote.push({ codigo_barras: p.ean, nome: p.nome, marca: prod.marca, apresentacao: prod.apresentacao,
+            imagem_url: prod.imagem_url, fonte: "openfoodfacts" });
+          achou++;
+          feitos[p.ean] = 1;
+        } else {
+          feitos[p.ean] = 0;
+        }
+        feitosAgora++;
+        if (feitosAgora % 20 === 0) fotosGuardar(feitos);
+        return lote.length >= 25 ? gravarLote() : null;
+      }).then(function () {
+        fotosGuardar(feitos);
+        return esperar(Math.max(0, 700 - (Date.now() - comeco))).then(function () { return proximo(i + 1); });
+      }, function (e) {
+        falhasSeguidas++;
+        if (falhasSeguidas >= 5) {
+          fotosGuardar(feitos);
+          return fim("O Open Food Facts parou de responder. " + achou + " foto(s) novas nesta vez. Tente de novo mais tarde: continua de onde parou.");
+        }
+        // Espera mais e tenta o mesmo produto de novo
+        return esperar(e && e.message === "limite" ? 60000 : 5000).then(function () { return proximo(i); });
+      });
+    }
+
+    fotosCandidatos().then(function (todos) {
+      lista = todos.filter(function (p) { return !(p.ean in feitos); });
+      if (!todos.length) return fim("Não achei produtos em uso com código de barras. Envie o cadastro de produtos primeiro.");
+      if (!lista.length) return fim("Todos os " + todos.length + " produtos em uso já foram procurados neste aparelho.");
+      return proximo(0);
+    }, function (e) { fotosRodando = false; botao.textContent = "Buscar fotos"; fotosTexto(""); u.mostrarErro(e); });
+  }
+
+  function esperar(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
   /* ================================ Início ================================ */
 
   function ligarEventos() {
@@ -584,6 +697,7 @@
     $("esc-qr-fechar").addEventListener("click", function () { fecharJanela("esc-qr"); });
 
     $("esc-off-buscar").addEventListener("click", buscarOFF);
+    $("esc-fotos-buscar").addEventListener("click", fotosBuscar);
     ["esc-off-codigo", "esc-off-termo"].forEach(function (id) {
       $(id).addEventListener("keydown", function (ev) { if (ev.key === "Enter") buscarOFF(); });
     });
@@ -622,7 +736,7 @@
         carregarPlaquinhas().then(function () { if (!jaBuscou) buscarMensagens(); }, u.mostrarErro);
       }
       if (aba === "escuta-plaquinhas") atualizarPlaquinhas();
-      if (aba === "escuta-catalogo") atualizarCatalogo();
+      if (aba === "escuta-catalogo") { atualizarCatalogo(); fotosResumo(); }
     }
   };
 })();

@@ -2040,7 +2040,7 @@
     window.Visao.iniciar({ db: db, escapar: escapar, hojeISO: hojeISO, dataBR: C.dataBR, caixas: CAIXAS, mostrarErro: mostrarErro, toast: toast,
       escuta: painelEscuta });
     window.EscutaAdmin.iniciar({
-      banco: painelEscuta,
+      banco: painelEscuta, db: db,
       demo: DEMO,
       toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, copiar: copiar, baixar: baixar,
       carregarScript: carregarScript, ocupado: ocupado, escapar: escapar
