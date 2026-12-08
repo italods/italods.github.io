@@ -292,19 +292,56 @@ begin
   from unnest(regexp_split_to_array(v_termo, '\s+')) as p
   where p <> '';
 
+  -- Catálogo da Escuta primeiro (tem foto); depois o cadastro de produtos do Diamante (dez/2026, pedido do Italo), só nome e
+  -- código de barras (nunca preço nem estoque), sem repetir o que já está no catálogo. O que tem estoque vem antes.
+  if to_regclass('public.produtos') is null then
+    return coalesce((
+      select jsonb_agg(to_jsonb(r) - 'ordem')
+      from (
+        select id, nome, marca, apresentacao, codigo_barras, imagem_url, fonte,
+               (case when busca like v_termo || '%' then 0 else 1 end) as ordem
+        from public.escuta_catalogo
+        where busca like all (v_partes)
+        order by ordem, length(nome), nome
+        limit 8
+      ) r
+    ), '[]'::jsonb);
+  end if;
   return coalesce((
-    select jsonb_agg(to_jsonb(r) - 'ordem')
-    from (
-      select id, nome, marca, apresentacao, codigo_barras, imagem_url, fonte,
-             (case when busca like v_termo || '%' then 0 else 1 end) as ordem
-      from public.escuta_catalogo
-      where busca like all (v_partes)
-      order by ordem, length(nome), nome
+    select jsonb_agg(to_jsonb(r) - 'grupo' - 'ordem' - 'tem')
+    from (select * from (
+      (select id, nome, marca, apresentacao, codigo_barras, imagem_url, fonte, 0 as grupo,
+              (case when busca like v_termo || '%' then 0 else 1 end) as ordem, 1 as tem
+       from public.escuta_catalogo
+       where busca like all (v_partes)
+       order by ordem, length(nome), nome
+       limit 8)
+      union all
+      (select null::uuid, pr.descricao, null::text, null::text,
+              case when pr.ean ~ '^[0-9]{6,14}$' then pr.ean end, null::text, 'cadastro'::text, 1,
+              (case when public.escuta_normalizar(pr.descricao) like v_termo || '%' then 0 else 1 end),
+              (case when coalesce(pr.estoque, 0) > 0 then 1 else 0 end)
+       from public.produtos pr
+       where public.escuta_normalizar(pr.descricao || ' ' || coalesce(pr.ean, '')) like all (v_partes)
+         and not exists (select 1 from public.escuta_catalogo c where c.codigo_barras = pr.ean)
+       order by 10 desc, 9, length(pr.descricao), pr.descricao
+       limit 8)
+      ) u
+      order by grupo, tem desc, ordem, length(nome), nome
       limit 8
     ) r
   ), '[]'::jsonb);
 end;
 $$;
+
+-- Busca rápida no cadastro de produtos (só se a tabela já existe; o produtos.sql cria o mesmo índice)
+do $$
+begin
+  if to_regclass('public.produtos') is not null then
+    execute 'create index if not exists produtos_escuta_busca_idx on public.produtos using gin '
+         || '((public.escuta_normalizar(descricao || '' '' || coalesce(ean, ''''))) extensions.gin_trgm_ops)';
+  end if;
+end $$;
 
 -- Registra uma mensagem. Recebe:
 -- { id, tipo, titulo, descricao, token, nome, telefone, consentimento, foto: {caminho},

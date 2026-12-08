@@ -392,6 +392,9 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - Token da plaquinha é aleatório e **nunca muda** (editar nome/setor mantém o QR). Plaquinha com
   mensagens não se apaga: desativa. Desativada não aceita envios.
 - Imagem de produto só vem do catálogo (nunca de URL enviada pelo navegador).
+- Busca do cliente (dez/2026, pedido do Italo): `escuta_buscar_produtos` mostra o catálogo da Escuta primeiro e depois o
+  cadastro de produtos (`produtos`: só descrição e código de barras, nunca preço/estoque; com estoque antes; sem repetir EAN do
+  catálogo; `fonte` = "cadastro", `id` null). Índice trigram `produtos_escuta_busca_idx`.
 - Nome/telefone são apagados 12 meses após o envio (dentro de `escuta_enviar`).
 - Open Food Facts: consultado só pelo administrador (aba Catálogo), nunca a cada letra do cliente;
   busca por nome no máximo a cada 7 s (limite da API: 10/min). O cliente busca no catálogo local.

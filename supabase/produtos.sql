@@ -50,3 +50,12 @@ create policy "autorizados podem tudo" on public.produtos
   for all to authenticated
   using (public.autorizado())
   with check (public.autorizado());
+
+-- Veneza Escuta: o cliente acha os produtos do cadastro pelo nome (escuta_buscar_produtos, no escuta.sql). Índice da busca:
+do $$
+begin
+  if to_regprocedure('public.escuta_normalizar(text)') is not null then
+    execute 'create index if not exists produtos_escuta_busca_idx on public.produtos using gin '
+         || '((public.escuta_normalizar(descricao || '' '' || coalesce(ean, ''''))) extensions.gin_trgm_ops)';
+  end if;
+end $$;
