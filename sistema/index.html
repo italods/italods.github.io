@@ -530,6 +530,7 @@
         <p class="suave envio-passo">1. O que você vai enviar?</p>
         <div class="envio-tipos" role="group" aria-label="O que você vai enviar">
           <button type="button" class="envio-tipo" data-tipo="cupom" aria-pressed="false"><strong>Cupom do caixa</strong><span>PDF ou foto</span></button>
+          <button type="button" class="envio-tipo" data-tipo="notas" aria-pressed="false"><strong>Notas do dia</strong><span>Vendas por forma do Diamante</span></button>
           <button type="button" class="envio-tipo" data-tipo="cielo" aria-pressed="false"><strong>Vendas da Cielo</strong><span>CSV do app da Cielo</span></button>
           <button type="button" class="envio-tipo" data-tipo="banco" aria-pressed="false"><strong>Extrato do banco</strong><span>CSV do Banco do Brasil</span></button>
           <button type="button" class="envio-tipo" data-tipo="produtos" aria-pressed="false"><strong>Produtos</strong><span>Excel do Diamante</span></button>
@@ -546,6 +547,18 @@
             <input type="file" id="cupons-arquivo" accept="application/pdf,.pdf,image/*" multiple hidden />
           </div>
           <div id="cupons-previa" hidden></div>
+        </div>
+        <div class="bloco envio" data-envio="notas" hidden>
+          <h2>Notas do dia (Diamante)</h2>
+          <p class="suave mini">No Diamante, abra o <strong>Relatório de Vendas - Notas Fiscais</strong> por forma de pagamento, escolha
+            <strong>um dia</strong> e exporte em <strong>Excel (.xlsx)</strong>. O arquivo é lido neste aparelho: vão para o banco o número,
+            a série (o caixa), a forma e o valor de cada nota, e o nome do cliente abreviado. Depois, em <a href="#conferir">Conferir o dia</a>,
+            cada nota de cartão e PIX é procurada na Cielo e no Banco do Brasil. Enviar o mesmo dia de novo substitui as notas do dia.</p>
+          <div class="acoes">
+            <label class="botao primario" for="notas-arquivo" id="notas-importar" role="button" tabindex="0">Escolher o relatório (.xlsx)</label>
+            <input type="file" id="notas-arquivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          </div>
+          <div id="notas-previa" hidden></div>
         </div>
         <div class="bloco envio" data-envio="cielo" hidden>
           <h2>Vendas da Cielo</h2>
@@ -1367,6 +1380,7 @@
   <script src="js/cielo.js"></script>
   <script src="js/banco.js"></script>
   <script src="js/investigar.js"></script>
+  <script src="js/notas.js"></script>
   <script src="js/feriados.js"></script>
   <script src="js/recebiveis.js"></script>
   <script src="js/produtos.js"></script>
@@ -1392,6 +1406,7 @@
   <script src="js/foto-cupom.js"></script>
   <script src="js/avisos-tela.js"></script>
   <script src="js/vendas-tela.js"></script>
+  <script src="js/notas-tela.js"></script>
   <script src="js/coletor.js"></script>
   <script src="js/coletor-tela.js"></script>
   <script src="js/inventario-tela.js"></script>

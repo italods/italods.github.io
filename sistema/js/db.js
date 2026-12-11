@@ -14,6 +14,7 @@
   var CAMPOS_MAQUINA = ["numero", "apelido", "caixa", "ativa"];
   var CAMPOS_TROCA = ["data", "maquina", "caixa", "hora_de", "hora_ate", "observacao"];
   var CAMPOS_PRODUTO = ["codigo", "ean", "referencia", "descricao", "unidade", "preco_centavos", "estoque", "estoque_em"];
+  var CAMPOS_NOTA = ["data", "serie", "nota", "forma", "caixa", "valor_centavos", "valor_nf_centavos", "cliente"];
   var CAMPOS_VENDA = ["codigo", "descricao", "unidade", "quantidade", "total_centavos", "lucro_centavos", "classe", "estoque"];
   var CAMPOS_BANCO = ["chave", "data", "hora", "data_lancamento", "tipo", "categoria", "pagador_tipo", "pagador",
     "documento", "valor_centavos"];
@@ -280,6 +281,33 @@
         else t.split(/\s+/).forEach(function (p) { q = q.ilike("descricao", "%" + p.replace(/[%_,()]/g, "") + "%"); });
         return q.order("estoque", { ascending: false, nullsFirst: false }).order("descricao").limit(limite || 60)
           .then(resultado(acao), falhaRede(acao));
+      },
+      // Notas do dia por forma (Relatório de Vendas - Notas Fiscais): grava o dia inteiro e tira as que não vieram mais
+      importarNotas: function (data, lista) {
+        var acao = "gravar as notas do dia", agora = new Date().toISOString();
+        return cliente.from("vendas_notas").upsert(lista.map(function (n) {
+          return Object.assign(filtrarCampos(n, CAMPOS_NOTA), { data: data, importado_em: agora });
+        }), { onConflict: "data,serie,nota,forma" }).then(resultado(acao), falhaRede(acao)).then(function () {
+          return cliente.from("vendas_notas").delete().eq("data", data).lt("importado_em", agora).then(resultado(acao), falhaRede(acao));
+        }).then(function () { return { gravadas: lista.length }; });
+      },
+      // Sem a tabela (notas.sql ainda não rodado) devolve lista vazia: o Conferir continua funcionando
+      listarNotas: function (f) {
+        f = f || {};
+        var acao = "carregar as notas do dia", todas = [];
+        function pagina(de) {
+          var q = cliente.from("vendas_notas").select(CAMPOS_NOTA.join(","));
+          if (f.de) q = q.gte("data", f.de);
+          if (f.ate) q = q.lte("data", f.ate);
+          return q.order("data").order("serie").order("nota").order("forma").range(de, de + 999).then(function (r) {
+            if (r.error && /vendas_notas|PGRST205|42P01/.test((r.error.message || "") + (r.error.code || ""))) return [];
+            return resultado(acao)(r);
+          }, falhaRede(acao)).then(function (l) {
+            todas = todas.concat(l || []);
+            return l && l.length === 1000 ? pagina(de + 1000) : todas;
+          });
+        }
+        return pagina(0);
       },
       // Vendas do mês (Curva ABC): grava o mês inteiro e tira os produtos que não estão mais no relatório
       importarVendas: function (mes, lista, progresso) {
@@ -845,6 +873,12 @@
         });
         return Promise.resolve(l.slice(0, limite || 60));
       },
+      importarNotas: function (data, lista) {
+        gravar("notas", ler("notas").filter(function (n) { return n.data !== data; })
+          .concat(lista.map(function (n) { return Object.assign(filtrarCampos(n, CAMPOS_NOTA), { data: data }); })));
+        return Promise.resolve({ gravadas: lista.length });
+      },
+      listarNotas: function (f) { return listarDemo("notas", f); },
       importarVendas: function (mes, lista, progresso) {
         vendasDemo[mes] = lista.map(function (v) { return filtrarCampos(v, CAMPOS_VENDA); });
         if (progresso) progresso(lista.length, lista.length);

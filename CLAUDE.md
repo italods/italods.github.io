@@ -44,6 +44,10 @@ sistema/
   js/investigar.js  ← "Investigar diferença": explica a diferença de uma forma (venda exata, forma
                       trocada, outro caixa, não aprovada, PIX na chave, combinação, repetida), casa
                       PIX da maquininha × BB (taxa/atraso) e recebimentos PIX Delivery × BB
+  js/notas.js       ← "Relatório de Vendas - Notas Fiscais" por forma do Diamante (puras + testes): lê o .xlsx de um dia
+                      (Produtos.lerXlsx), série → caixa (CAIXAS[].serie), Vl.Pgto por forma, casa nota a nota com a Cielo
+                      (casarComCielo) e o PIX Externo com o BB (casarPixExterno)
+  js/notas-tela.js  ← Enviar arquivo > "Notas do dia" (prévia forma × caixa e gravar)
   js/feriados.js    ← feriados nacionais (com Carnaval, dia sem banco) e dias úteis (prazo; depois RH)
   js/recebiveis.js  ← conciliação: CSV de Recebíveis da Cielo, taxa do contrato × cobrada (1 centavo
                       de tolerância), prazo em dias úteis, vendas sem pagamento, repasse no BB
@@ -124,6 +128,7 @@ supabase/apps-script/cupons-drive.gs ← Google Apps Script que roda na conta da
 supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada usuário) e o pg_cron "avisos-noite"
                       (00:00 UTC = 21h do Piauí) que chama a função supabase/functions/avisos (verify_jwt = false;
                       chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
+supabase/notas.sql ← vendas_notas (data + série + nota + forma; cliente abreviado pelo banco; rodar depois do schema.sql)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função vendas_parados (com estoque e sem venda no mês)
 supabase/mapa.sql ← mapa_locais (setor, módulos, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar, com
@@ -229,6 +234,14 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - **Resumo do dia no WhatsApp** (dez/2026): "Resumo do dia no WhatsApp" no Conferir e no início do Caixa abre o texto
   (`Resumo.textoDoDia`, usa `Investigar.quadroDoDia`) com Copiar e WhatsApp (`wa.me/?text=`, a pessoa escolhe o contato).
   Caixa sem movimento no dia não aparece; o vendido só soma caixas com cupom (e diz qual ficou de fora).
+- **Notas do dia** (dez/2026, pedido do Italo): Enviar arquivo > "Notas do dia" lê o "Relatório de Vendas - Notas Fiscais"
+  do Diamante por forma de pagamento (.xlsx de UM dia) e grava em `vendas_notas` (reenviar o dia substitui). Vale o **Vl.Pgto**
+  (nota paga com duas formas aparece nas duas, cada uma com a sua parte). Série 1 = Caixa 1, série 3 = Caixa 2 (`CAIXAS[].serie`).
+  Consumidor (DIVERSOS1) fica sem nome; outros clientes só abreviados. A linha de subtotal (sem série) traz na coluna Nota a soma
+  dos números: é ignorada (só confere a soma). No Conferir: caixa sem cupom usa as notas como Diamante (célula com *, só vendas,
+  sem recebimentos de fiado); "Nota por nota" mostra cada nota de débito/crédito/PIX sem venda na Cielo (e vendas sem nota) com a
+  explicação (outra forma, outro caixa, duas passadas, não aprovada, PIX na chave, recebimento do cupom, notas pagas juntas) e o PIX
+  Externo × PIX de clientes no BB; cupom × notas que não batem viram aviso. Sem a tabela (notas.sql não rodado), `listarNotas` = [].
 - **Investigar diferença**: toque num valor com diferença no Conferir.
   Só sugere (não muda nada sozinho) e, sem explicação, diz que não achou. No PIX Delivery, o Italo
   marca cada PIX de cliente que sobrou como de um caixa ou "Não é venda" (`banco_lancamentos.caixa`
@@ -441,6 +454,8 @@ psql -d teste -f supabase/cupons-drive.sql
 psql -d teste -f supabase/testes/cupons-drive.test.sql  # idem (cupons do Drive)
 psql -d teste -f supabase/rh.sql
 psql -d teste -f supabase/testes/rh.test.sql       # idem (RH)
+psql -d teste -f supabase/notas.sql
+psql -d teste -f supabase/testes/notas.test.sql    # idem (notas do dia)
 psql -d teste -f supabase/produtos.sql
 psql -d teste -f supabase/vendas.sql
 psql -d teste -f supabase/testes/vendas.test.sql   # idem (vendas do mês)
