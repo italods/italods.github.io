@@ -11,9 +11,10 @@ window.VENEZA_CONFIG = {
   // Caixas da loja. Para incluir um novo, copie uma linha e troque o id e os nomes.
   // O "id" fica gravado no banco: depois de usar, não mude o id de um caixa.
   // "terminal" = número do terminal no cupom do Diamante (escolhe o caixa ao importar o PDF).
+  // "serie" = série das notas desse caixa no "Relatório de Vendas - Notas Fiscais" do Diamante.
   CAIXAS: [
-    { id: "caixa1", nome: "Caixa 1 (Terminal 1)", curto: "Caixa 1", terminal: "1" },
-    { id: "caixa2", nome: "Caixa 2 (Terminal 3)", curto: "Caixa 2", terminal: "3" }
+    { id: "caixa1", nome: "Caixa 1 (Terminal 1)", curto: "Caixa 1", terminal: "1", serie: "1" },
+    { id: "caixa2", nome: "Caixa 2 (Terminal 3)", curto: "Caixa 2", terminal: "3", serie: "3" }
   ],
 
   // Nome e cidade da loja (aparecem na advertência, suspensão e aviso de férias). O CNPJ fica só no banco.

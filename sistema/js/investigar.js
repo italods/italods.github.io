@@ -189,7 +189,8 @@
    * Quadro do dia (tela "Conferir"): para cada caixa, a diferença do dinheiro (fechamentos com cupom) e,
    * por forma, Cielo − Diamante; a coluna do dia soma os caixas. Diferenças que se anulam entre caixas
    * (um com +X e outro com −X) viram uma nota: no dia bateu.
-   * p = { caixas, conferencias, vendas, maquinas, trocas, banco (lançamentos), data, cielo: módulo Cielo, bancoBB: módulo Banco }
+   * p = { caixas, conferencias, vendas, maquinas, trocas, banco (lançamentos), data, cielo: módulo Cielo, bancoBB: módulo Banco,
+   *       cupomNotas: { caixa: Notas.cupomDasNotas(...) } (opcional: vale onde o caixa não tem cupom; fonte = "notas") }
    */
   function quadroDoDia(p) {
     var CI = p.cielo, BB = p.bancoBB, data = p.data;
@@ -202,17 +203,20 @@
       var comCupom = fechs.filter(function (r) { return r.cupom && r.cupom.formas; });
       var calculados = fechs.filter(function (r) { return r.pendente !== true && r.diferenca_centavos != null; });
       var ultima = comCupom[comCupom.length - 1] || null;
+      // sem cupom, as notas do dia (Relatório de Vendas - Notas Fiscais) dizem quanto o Diamante vendeu em cada forma
+      var base = ultima ? ultima.cupom : (p.cupomNotas || {})[cx.id] || null;
       var formas = null;
-      if (ultima && vendas.length) {
+      if (base && vendas.length) {
         formas = {};
-        CI.compararComCupom(ultima.cupom, CI.somarPorForma(vendas, cx.id, data, p.maquinas, p.trocas))
+        CI.compararComCupom(base, CI.somarPorForma(vendas, cx.id, data, p.maquinas, p.trocas))
           .forEach(function (l) { formas[l.forma] = l; });
       }
       return {
         id: cx.id, curto: cx.curto || cx.id, fechamentos: fechs.length,
         pendentes: fechs.filter(function (r) { return r.pendente === true; }).length,
         dinheiro: calculados.length ? calculados.reduce(function (s, r) { return s + r.diferenca_centavos; }, 0) : null,
-        cupom: ultima ? ultima.cupom : null, conferencia: ultima, formas: formas
+        cupom: ultima ? ultima.cupom : null, conferencia: ultima, formas: formas,
+        fonte: ultima ? "cupom" : base ? "notas" : null
       };
     });
     function soma(f) {

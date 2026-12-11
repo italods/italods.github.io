@@ -5,7 +5,7 @@
  */
 (function () {
   "use strict";
-  var IV = window.Investigar, CI = window.Cielo, BB = window.Banco, C = window.Calculos;
+  var IV = window.Investigar, CI = window.Cielo, BB = window.Banco, C = window.Calculos, N = window.Notas;
   var u = null;
   var K = null;          // { vendas, maquinas, trocas, banco, confs } do dia
   var quadro = null;
@@ -35,14 +35,20 @@
 
   function buscar(d) {
     return Promise.all([u.db.listarCielo({ de: d, ate: d }), u.db.listarMaquinas(), u.db.listarTrocas({ de: d, ate: d }),
-      u.db.listarBanco({ de: d, ate: d }), u.db.listarConferencias({ de: d, ate: d })]).then(function (r) {
-      return { vendas: r[0] || [], maquinas: r[1] || [], trocas: r[2] || [], banco: r[3] || [], confs: r[4] || [], data: d };
+      u.db.listarBanco({ de: d, ate: d }), u.db.listarConferencias({ de: d, ate: d }),
+      u.db.listarNotas({ de: d, ate: d }).catch(function () { return []; })]).then(function (r) {
+      return { vendas: r[0] || [], maquinas: r[1] || [], trocas: r[2] || [], banco: r[3] || [], confs: r[4] || [], notas: r[5] || [], data: d };
     });
   }
 
+  function cupomNotas(k) {
+    var r = {};
+    u.caixas.forEach(function (cx) { var c = N.cupomDasNotas(k.notas, cx.id); if (c) r[cx.id] = c; });
+    return r;
+  }
   function quadroDe(k) {
     return IV.quadroDoDia({ caixas: u.caixas, conferencias: k.confs, vendas: k.vendas, maquinas: k.maquinas, trocas: k.trocas,
-      banco: k.banco, data: k.data, cielo: CI, bancoBB: BB });
+      banco: k.banco, data: k.data, cielo: CI, bancoBB: BB, cupomNotas: cupomNotas(k) });
   }
 
   function calcular() { quadro = quadroDe(K); }
@@ -71,10 +77,10 @@
   }
 
   // Célula com o valor da diferença (positivo = Cielo/BB tem a mais; no dinheiro, sobra)
-  function celula(v, forma, caixa) {
+  function celula(v, forma, caixa, pelasNotas) {
     if (v == null) return '<td class="suave">—</td>';
     var cls = v === 0 ? "cor-bateu" : v > 0 ? "cor-sobra" : "cor-falta";
-    var texto = v === 0 ? "0,00 ✓" : (v > 0 ? "+" : "−") + brl(Math.abs(v)).replace(/^-?R\$\s?/, "");
+    var texto = (v === 0 ? "0,00 ✓" : (v > 0 ? "+" : "−") + brl(Math.abs(v)).replace(/^-?R\$\s?/, "")) + (pelasNotas ? "*" : "");
     if (!v || !forma) return '<td class="' + cls + '">' + texto + "</td>";
     return '<td><button type="button" class="celula-inv ' + cls + '" data-investigar="' + forma + '" data-caixa="' + esc(caixa || "") +
       '" aria-label="Investigar">' + texto + "</button></td>";
@@ -83,16 +89,17 @@
   function desenhar() {
     calcular();
     var q = quadro, html = "";
-    var algum = q.caixas.some(function (c) { return c.fechamentos; });
+    var algum = q.caixas.some(function (c) { return c.fechamentos || c.fonte; });
     if (!algum) {
-      $("cf-conteudo").innerHTML = '<p class="vazio">Nenhum fechamento neste dia.</p>';
+      $("cf-conteudo").innerHTML = '<p class="vazio">Nenhum fechamento neste dia.</p>' +
+        '<p class="suave mini">As notas do dia do Diamante também servem para conferir: <a href="#importar">Enviar arquivo › Notas do dia</a>.</p>';
       return;
     }
     var cab = "<tr><th></th>" + q.caixas.map(function (c) { return "<th>" + esc(c.curto) + "</th>"; }).join("") + "<th>Dia</th></tr>";
     function linha(nome, f, forma) {
       return "<tr><th>" + nome + "</th>" + q.caixas.map(function (c) {
-        if (forma && c.fechamentos && !c.cupom) return '<td class="suave mini">sem cupom</td>';
-        return celula(f(c), forma, c.id);
+        if (forma && !c.fonte && c.fechamentos) return '<td class="suave mini">sem cupom</td>';
+        return celula(f(c), forma, c.id, forma && c.fonte === "notas");
       }).join("") + celula(forma ? q.dia[forma] : q.dia.dinheiro) + "</tr>";
     }
     html += '<div class="tabela-rolagem"><table class="tabela-conferir"><thead>' + cab + "</thead><tbody>" +
@@ -106,10 +113,14 @@
       linha("PIX maquininha", function (c) { return c.formas ? c.formas.pix.diferenca : null; }, "pix") +
       "</tbody></table></div>";
     html += '<p class="suave mini">Dinheiro: + sobra, − falta. Cartões e PIX: Cielo − Diamante (+ a Cielo tem a mais). Toque num valor para investigar.</p>';
+    var pelasNotas = q.caixas.filter(function (c) { return c.fonte === "notas" && c.formas; }).map(function (c) { return c.curto; });
+    if (pelasNotas.length) html += '<p class="suave mini">* ' + esc(pelasNotas.join(" e ")) + ": sem cupom, o Diamante aqui são as notas do dia " +
+      "(só vendas; recebimento de fiado pago no cartão ou PIX não entra, então a Cielo pode ter a mais).</p>";
     if (!q.temCielo) html += '<p class="msg-aviso">As vendas da Cielo deste dia ainda não foram importadas. <a href="#importar">Importar o CSV da Cielo</a></p>';
     if (q.semCaixa) html += '<p class="msg-aviso">' + q.semCaixa + " vendas da Cielo são de máquina sem caixa. <a href=\"#configuracoes\">Ligar a máquina ao caixa</a></p>";
     if (q.naoAprovadas) html += '<p class="suave mini">' + q.naoAprovadas + (q.naoAprovadas === 1 ? " venda não aprovada" : " vendas não aprovadas") + " na Cielo (não contam).</p>";
     if (q.notas.length) html += '<ul class="explicacoes">' + q.notas.map(function (n) { return '<li class="exp-' + n.tipo + '">' + esc(n.texto) + "</li>"; }).join("") + "</ul>";
+    html += notaPorNota(q);
     // PIX Delivery: o BB não diz o caixa, então é do dia
     html += '<h3 class="mini">PIX Delivery (dia inteiro) × Banco do Brasil</h3>';
     if (!q.temBanco) html += '<p class="msg-aviso">O extrato do BB deste dia ainda não foi importado. <a href="#importar">Importar o extrato do BB</a></p>';
@@ -126,11 +137,105 @@
     $("cf-conteudo").innerHTML = html;
   }
 
+  /* ========================= Nota por nota (Relatório de Vendas - Notas Fiscais) ========================= */
+
+  function terceirosDoDia() {
+    return (K.banco || []).filter(function (l) { return l.data === K.data && l.categoria === "pix_terceiro" && l.caixa !== "fora"; });
+  }
+  function casamentoCielo() {
+    var porCupom = {};
+    quadro.caixas.forEach(function (c) { if (c.cupom) porCupom[c.id] = c.cupom; });
+    return N.casarComCielo({ data: K.data, notas: K.notas, vendas: K.vendas, caixas: u.caixas, cupons: porCupom, bbTerceiros: terceirosDoDia(),
+      caixaDaVenda: function (v) { return CI.caixaDaVenda(v, K.maquinas, K.trocas); } });
+  }
+  function itemLista(titulo, valor, texto, classe) {
+    return '<li class="' + (classe || "") + '"><div class="nota-linha"><strong>' + esc(titulo) + "</strong><span>" + esc(valor) + "</span></div>" +
+      '<div class="suave mini">' + esc(texto) + "</div></li>";
+  }
+
+  function notaPorNota(q) {
+    var notas = K.notas || [];
+    var html = '<h3 class="mini">Nota por nota (relatório de notas do Diamante)</h3>';
+    if (!notas.length) {
+      return html + '<p class="suave mini">Envie o <strong>Relatório de Vendas - Notas Fiscais</strong> deste dia para ver qual nota não bateu. ' +
+        '<a href="#importar">Enviar arquivo › Notas do dia</a></p>';
+    }
+    // cupom × notas: as vendas por forma deveriam ser iguais
+    q.caixas.forEach(function (c) {
+      if (!c.cupom) return;
+      var dif = N.compararComCupom(c.cupom, notas, c.id);
+      if (dif.length) html += '<p class="msg-aviso">' + esc(c.curto) + ": o cupom e as notas não batem em " + dif.map(function (x) {
+        return x.nome + " (cupom " + brl(x.cupom) + ", notas " + brl(x.notas) + ")";
+      }).join(", ") + ". O cupom pode ser de outro horário ou faltam notas no relatório.</p>";
+    });
+    if (!q.temCielo) {
+      html += '<p class="msg-aviso">Para conferir as notas de cartão e PIX, importe as vendas da Cielo deste dia. <a href="#importar">Importar o CSV da Cielo</a></p>';
+    } else {
+      var r = casamentoCielo();
+      q.caixas.forEach(function (c) {
+        var x = r.caixas[c.id];
+        if (!x) return;
+        var tot = 0, cas = 0, itens = [], receb = 0;
+        ["debito", "credito", "pix"].forEach(function (f) {
+          var y = x[f], nome = N.NOMES[f];
+          tot += y.notas; cas += y.casadas;
+          y.soNotas.forEach(function (s) {
+            itens.push(itemLista(nome + " · nota " + s.nota.nota, brl(s.nota.valor_centavos), s.explicacao.texto,
+              s.explicacao.tipo === "nada" ? "nota-erro" : "nota-aviso"));
+          });
+          y.soCielo.forEach(function (s) {
+            if (s.explicacao.tipo === "recebimento") { receb++; return; }
+            var texto = s.explicacao.texto;
+            if (s.explicacao.tipo === "nada" && !c.cupom) texto = "Não achei nota com esse valor. Sem o cupom não dá para saber se é recebimento de fiado.";
+            itens.push(itemLista(nome + " · Cielo às " + C.horaCurta(s.venda.hora), brl(s.venda.valor_centavos), texto,
+              s.explicacao.tipo === "nada" ? "nota-erro" : "nota-aviso"));
+          });
+        });
+        if (!tot && !itens.length) return;
+        html += '<div class="nota-caixa"><p><strong>' + esc(c.curto) + "</strong> · " + cas + " de " + tot +
+          (tot === 1 ? " nota" : " notas") + " de cartão e PIX acharam a venda na Cielo" + (itens.length ? "" : ' <span class="msg-ok">✓ tudo bateu</span>') + "</p>" +
+          (itens.length ? '<ul class="notas-problemas">' + itens.join("") + "</ul>" : "") +
+          (receb ? '<p class="suave mini">' + receb + (receb === 1 ? " venda da Cielo é recebimento" : " vendas da Cielo são recebimentos") + " de fiado do cupom (sem nota, normal).</p>" : "") +
+          "</div>";
+      });
+      if (q.semCaixa) html += '<p class="suave mini">Vendas de máquina sem caixa ficam fora desta conta.</p>';
+    }
+    // PIX Externo × BB (dia inteiro)
+    var temExterno = notas.some(function (n) { return n.forma === "pix_delivery"; });
+    if (temExterno) {
+      if (!q.temBanco) html += '<p class="msg-aviso">Para conferir as notas de PIX Externo, importe o extrato do BB deste dia. <a href="#importar">Importar o extrato do BB</a></p>';
+      else {
+        var receb = [];
+        q.caixas.forEach(function (c) { if (c.cupom) receb = receb.concat(c.cupom.recebimentos || []); });
+        var px = N.casarPixExterno(notas, terceirosDoDia(), receb), itens = [];
+        px.soNotas.forEach(function (n) {
+          itens.push(itemLista("PIX Externo · nota " + n.nota + " (" + u.nomeCaixa(n.caixa) + ")", brl(n.valor_centavos), "Não achei PIX de cliente com esse valor no BB.", "nota-erro"));
+        });
+        px.proximos.forEach(function (x) {
+          itens.push(itemLista("PIX Externo · nota " + x.nota.nota, brl(x.nota.valor_centavos), "No BB chegou " + brl(x.bb.valor_centavos) + " às " +
+            C.horaCurta(x.bb.hora) + " (" + (x.diferenca > 0 ? "+" : "−") + brl(Math.abs(x.diferenca)) + ").", "nota-aviso"));
+        });
+        var semNota = px.soBB.filter(function (x) { return !x.recebimento; });
+        semNota.forEach(function (x) {
+          itens.push(itemLista("PIX no BB às " + C.horaCurta(x.bb.hora), brl(x.bb.valor_centavos), "Sem nota de PIX Externo com esse valor" +
+            (x.bb.pagador ? " (" + x.bb.pagador + ")" : "") + ". Se não é venda, marque em \"Investigar o PIX Delivery\".", "nota-aviso"));
+        });
+        var rec = px.soBB.length - semNota.length;
+        html += '<div class="nota-caixa"><p><strong>PIX Externo (dia)</strong> · ' + px.casadas + " de " + px.notas + (px.notas === 1 ? " nota achou" : " notas acharam") +
+          " o PIX no BB" + (itens.length ? "" : ' <span class="msg-ok">✓ tudo bateu</span>') + "</p>" +
+          (itens.length ? '<ul class="notas-problemas">' + itens.join("") + "</ul>" : "") +
+          (rec ? '<p class="suave mini">' + rec + (rec === 1 ? " PIX no BB é recebimento" : " PIX no BB são recebimentos") + " de fiado do cupom.</p>" : "") + "</div>";
+      }
+    }
+    return html;
+  }
+
   /* ========================= Investigar diferença ========================= */
 
+  // cupom de cada caixa; sem cupom, as vendas por forma das notas do dia
   function cuponsDoDia() {
-    var porCaixa = {};
-    quadro.caixas.forEach(function (c) { if (c.cupom) porCaixa[c.id] = c.cupom; });
+    var porCaixa = {}, pelasNotas = cupomNotas(K);
+    quadro.caixas.forEach(function (c) { if (c.cupom) porCaixa[c.id] = c.cupom; else if (pelasNotas[c.id]) porCaixa[c.id] = pelasNotas[c.id]; });
     return porCaixa;
   }
 
@@ -182,6 +287,16 @@
       exp.forEach(function (x) { marcados = marcados.concat(x.itens || []); });
       html += '<p>Diamante <strong>' + brl(linha.esperado) + "</strong> · Cielo <strong>" + brl(linha.encontrado) + '</strong> · <span class="diferenca-texto ' +
         linha.situacao + '">' + (linha.diferenca ? "Cielo tem " + brl(Math.abs(linha.diferenca)) + (linha.diferenca > 0 ? " a mais" : " a menos") : "bateu") + "</span></p>";
+      if (c.origem === "notas") html += '<p class="msg-aviso">Este caixa está sem cupom: o Diamante aqui são as notas do dia (sem os recebimentos de fiado).</p>';
+      if ((K.notas || []).length) {
+        var cn = casamentoCielo().caixas[caixa][forma];
+        var semPar = cn.soNotas.map(function (s) { return "<li>Nota " + esc(s.nota.nota) + " de " + brl(s.nota.valor_centavos) + ": " + esc(s.explicacao.texto) + "</li>"; })
+          .concat(cn.soCielo.filter(function (s) { return s.explicacao.tipo !== "recebimento"; }).map(function (s) {
+            return "<li>Cielo " + brl(s.venda.valor_centavos) + " às " + esc(C.horaCurta(s.venda.hora)) + ": " + esc(s.explicacao.texto) + "</li>";
+          }));
+        html += '<h3 class="mini">Nota por nota</h3><p class="mini">' + cn.casadas + " de " + cn.notas + " notas acharam a venda na Cielo.</p>" +
+          (semPar.length ? '<ul class="explicacoes">' + semPar.join("") + "</ul>" : "");
+      }
       html += '<h3 class="mini">O que pode explicar</h3><ul class="explicacoes">' + exp.map(function (x) {
         return '<li class="exp-' + x.tipo + '">' + esc(x.texto) + "</li>";
       }).join("") + "</ul>";

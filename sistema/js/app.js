@@ -2022,6 +2022,9 @@
     window.VendasTela.iniciar({
       db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar, brl: brl
     });
+    window.NotasTela.iniciar({
+      db: db, toast: toast, mostrarErro: mostrarErro, limparErro: limparErro, ocupado: ocupado, escapar: escapar, brl: brl, caixas: CAIXAS
+    });
     window.PrateleiraTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar });
     window.ColetorTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
     window.InventarioTela.iniciar({ db: db, toast: toast, mostrarErro: mostrarErro, ocupado: ocupado, escapar: escapar, brl: brl });
