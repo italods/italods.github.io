@@ -661,7 +661,8 @@
         c.suprimentos_centavos = m.suprimentos;
         c.esperado_centavos = C.calcularEsperado({
           fundo: c.fundo_centavos, vendas: c.vendas_dinheiro_centavos,
-          recebimentos: c.recebimentos_dinheiro_centavos, sangrias: sangrias, suprimentos: m.suprimentos
+          recebimentos: c.recebimentos_dinheiro_centavos, sangrias: sangrias, suprimentos: m.suprimentos,
+          devolucoes: c.cupom ? c.cupom.devolucao || 0 : 0
         });
         c.diferenca_centavos = c.total_centavos - c.esperado_centavos;
         if (c.pendente) c.esperado_centavos = c.diferenca_centavos = null;

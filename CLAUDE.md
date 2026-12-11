@@ -186,6 +186,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   as lançadas no sistema ficam em `sangrias_lancadas_centavos` só para comparar. O banco
   (`cupom_normalizar`) aceita só os campos conhecidos e **abrevia o nome** dos clientes dos
   recebimentos ("MARIA A."). O terminal do cupom escolhe o caixa (`CAIXAS[].terminal` no config.js).
+  **Devolução** (dez/2026): linha "DEVOLUÇÃO" do resumo do caixa vai em `cupom.devolucao` (centavos) e sai do esperado
+  (dinheiro devolvido ao cliente; o Diamante põe em TOTAL SAIDAS e tira do total líquido).
   Nunca colocar cupons, CSVs ou extratos reais no repositório: amostras ficam em `privado/`.
   **Foto do cupom** (nov/2026): "Fotografar o cupom" no fechamento (câmera de trás) e fotos em Importar >
   Cupons. Lida no aparelho (Tesseract.js, a foto nunca é enviada); `Diamante.textoDeFoto` corrige erros de

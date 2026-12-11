@@ -108,6 +108,13 @@ select pg_temp.ok((select not pendente and esperado_centavos = 15000 and diferen
 insert into conferencias (tipo, caixa, data, hora, pendente) values ('abertura', 'caixa7', '2027-01-21', '07:00', true) returning id as ab_pend \gset
 select pg_temp.ok((select not pendente from conferencias where id = :'ab_pend'), 'abertura nunca fica pendente');
 
+-- ===== devolução em dinheiro no cupom (Caixa 1, 11/12/2026): sai da gaveta
+insert into conferencias (tipo, caixa, data, hora, contagem, cupom) values ('fechamento', 'caixa7', '2027-01-22', '19:00', '{"5000": 3}',
+  '{"data": "2027-01-22", "formas": {"dinheiro": {"vendas": 10000}}, "fundo": 5000, "sangria": 0, "devolucao": 500, "total_liquido": 14500}')
+returning id as devol \gset
+select pg_temp.ok((select esperado_centavos = 14500 and diferenca_centavos = 500 and (cupom ->> 'devolucao')::int = 500
+  from conferencias where id = :'devol'), 'devolução do cupom guardada e descontada do esperado');
+
 -- ===== troco separado para a próxima abertura
 insert into conferencias (tipo, caixa, data, hora, contagem, pendente, troco_separado)
 values ('fechamento', 'caixa3', '2027-01-20', '19:00', '{"5000": 4, "200": 10, "100": 5}', true, '{"5000": 2, "200": 10, "100": 0}')

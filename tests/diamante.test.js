@@ -293,3 +293,18 @@ test("cupom fotografado: texto com erros de leitura dá o mesmo resultado do PDF
   assert.equal(D.valorDaFoto("12,4"), null);
   assert.equal(D.lerCupomFoto("uma foto qualquer").cupom, null, "foto que não é cupom");
 });
+
+test("devolução em dinheiro sai da gaveta (cupom de 11/12/2026 do Caixa 1)", () => {
+  const texto = CUPOM
+    .replace("RECEBIMENTO 1.510,00\n", "RECEBIMENTO 1.510,00\nDEVOLUÇÃO -5,00\n")
+    .replace("TOTAL SAIDAS : -1.250,00", "TOTAL SAIDAS : -1.255,00")
+    .replace("TOTAL LIQUIDO : 350,50", "TOTAL LIQUIDO : 345,50");
+  const { cupom, erros } = D.lerCupom(texto);
+  assert.deepEqual(erros, []);
+  assert.equal(cupom.devolucao, 500);
+  assert.equal(cupom.sangria, 125000);
+  assert.equal(D.liquidoCalculado(cupom), 34550);
+  assert.deepEqual(D.conferirCupom(cupom), []);
+  assert.equal(D.esperadoPorForma(cupom).dinheiro, 34550);
+  assert.equal(D.lerCupom(CUPOM).cupom.devolucao, 0);
+});

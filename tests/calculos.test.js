@@ -157,3 +157,8 @@ test("resumo mensal por caixa e por operador", () => {
   const csv = F.csvRelatorio(r, ["caixa1", "caixa2"]);
   assert.ok(csv.includes("23/10/2026;-54,38;863,92;809,54;1655,46;0,00;0,00"));
 });
+
+test("esperado desconta a devolução em dinheiro do cupom", () => {
+  assert.equal(C.calcularEsperado({ fundo: 50000, vendas: 92971, recebimentos: 49315, sangrias: 0, suprimentos: 0, devolucoes: 500 }), 191786);
+  assert.equal(C.calcularEsperado({ fundo: 50000, vendas: 92971, recebimentos: 49315 }), 192286);
+});

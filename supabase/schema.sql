@@ -216,6 +216,7 @@ begin
     'venda_bruta', public.cupom_centavos(p -> 'venda_bruta', 'venda bruta'),
     'fundo', public.cupom_centavos(p -> 'fundo', 'fundo'),
     'sangria', public.cupom_centavos(p -> 'sangria', 'sangria'),
+    'devolucao', public.cupom_centavos(p -> 'devolucao', 'devolução'),
     'recebimento', public.cupom_centavos(p -> 'recebimento', 'recebimento'),
     'total_liquido', public.cupom_centavos(p -> 'total_liquido', 'total líquido', true),
     'cancelamentos', public.cupom_centavos(p -> 'cancelamentos', 'cancelamentos'),
@@ -265,6 +266,7 @@ declare
   v_moe bigint;
   v_san bigint;
   v_sup bigint;
+  v_dev bigint := 0;
 begin
   if jsonb_typeof(new.contagem) <> 'object' then
     raise exception 'contagem inválida';
@@ -304,6 +306,8 @@ begin
       new.credito_centavos  := (new.cupom #>> '{formas,credito,vendas}')::bigint + (new.cupom #>> '{formas,credito,receb}')::bigint;
       new.carteira_centavos := (new.cupom #>> '{formas,carteira,vendas}')::bigint;
       v_san := (new.cupom ->> 'sangria')::bigint;
+      -- devolução em dinheiro (cupom) também sai da gaveta
+      v_dev := coalesce((new.cupom ->> 'devolucao')::bigint, 0);
       new.pendente := false;
     else
       new.cupom := null;
@@ -322,7 +326,7 @@ begin
       new.diferenca_centavos := null;
     else
       new.esperado_centavos := new.fundo_centavos + new.vendas_dinheiro_centavos
-                             + new.recebimentos_dinheiro_centavos + v_sup - v_san;
+                             + new.recebimentos_dinheiro_centavos + v_sup - v_san - v_dev;
       new.diferenca_centavos := new.total_centavos - new.esperado_centavos;
     end if;
   else

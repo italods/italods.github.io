@@ -52,9 +52,10 @@
   }
 
   // Esperado = Fundo + Vendas em dinheiro + Recebimentos em dinheiro + Suprimentos − Sangrias
+  //            − Devoluções (dinheiro devolvido ao cliente, vem do cupom do Diamante)
   function calcularEsperado(p) {
     return inteiro(p.fundo) + inteiro(p.vendas) + inteiro(p.recebimentos) +
-      inteiro(p.suprimentos) - inteiro(p.sangrias);
+      inteiro(p.suprimentos) - inteiro(p.sangrias) - inteiro(p.devolucoes);
   }
 
   // Diferença = Contado − Esperado (positivo = sobra, negativo = falta)

@@ -475,7 +475,8 @@
         $("movimentos-estado").textContent = "Sangrias do cupom do Diamante." + (lanc
           ? (lanc === sangrias ? " As lançadas no sistema (" + brl(lanc) + ") batem." :
             " Atenção: lançadas no sistema somam " + brl(lanc) + " (diferença " + brl(lanc - sangrias) + ").")
-          : "");
+          : "") + (conf.cupom.devolucao ? " Devolução em dinheiro no cupom: " + brl(conf.cupom.devolucao) +
+          " (sai da gaveta, já descontada do esperado)." : "");
       }
       $("conf-suprimentos").textContent = brl(conf.movimentos.suprimentos);
       var invalido = fundo == null || vendas == null || receb == null;
@@ -488,6 +489,7 @@
         var r = C.calcularFechamento({
           contagem: lerContagem(), fundo: fundo, vendas: vendas, recebimentos: receb,
           sangrias: sangrias, suprimentos: conf.movimentos.suprimentos,
+          devolucoes: conf.cupom ? conf.cupom.devolucao || 0 : 0,
           trocoAmanha: troco == null ? C.TROCO_PADRAO : troco
         });
         $("conf-esperado").textContent = brl(r.esperado);
@@ -1023,7 +1025,7 @@
   // Campos do resumo do caixa, na ordem do cupom
   var CUPOM_RESUMO = [
     ["venda_bruta", "Venda bruta"], ["fundo", "Fundo de caixa"], ["sangria", "Sangria"],
-    ["recebimento", "Recebimento"], ["total_liquido", "Total líquido"],
+    ["recebimento", "Recebimento"], ["devolucao", "Devolução"], ["total_liquido", "Total líquido"],
     ["cancelamentos", "Cancelamentos"], ["desconto", "Desconto"]
   ];
 

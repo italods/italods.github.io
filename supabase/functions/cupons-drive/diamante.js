@@ -53,7 +53,7 @@
     FORMAS.forEach(function (f) { formas[f.chave] = { vendas: 0, receb: 0 }; });
     return {
       terminal: "", data: "", turno: "", operador: "", abertura: "", encerramento: "",
-      formas: formas, venda_bruta: 0, fundo: 0, sangria: 0, recebimento: 0, total_liquido: 0,
+      formas: formas, venda_bruta: 0, fundo: 0, sangria: 0, devolucao: 0, recebimento: 0, total_liquido: 0,
       cancelamentos: 0, desconto: 0, acrescimos: 0, recebimentos: [], sangrias: [], origem: "digitado"
     };
   }
@@ -83,7 +83,7 @@
     var reForma = new RegExp("^" + RE_FORMA + " " + RE_VALOR + " " + RE_VALOR + "$");
     var reReceb = new RegExp("^" + RE_FORMA + " " + RE_VALOR + " (\\d{1,8}) - (.+)$");
     var reSangria = new RegExp("^" + RE_FORMA + " " + RE_VALOR + "$");
-    var reResumo = new RegExp("^(VENDA BRUTA|FUNDO DE CAIXA|SANGRIA|RECEBIMENTO|TOTAL ENTRADAS|TOTAL SAIDAS|TOTAL CAIXA|TOTAL LIQUIDO|CANCELAMENTOS ITEM|DESCONTO|ACRESCIMOS)\\s*:?\\s*" + RE_VALOR + "$");
+    var reResumo = new RegExp("^(VENDA BRUTA|FUNDO DE CAIXA|SANGRIA|RECEBIMENTO|DEVOLUCAO|DEVOLUCOES|TOTAL ENTRADAS|TOTAL SAIDAS|TOTAL CAIXA|TOTAL LIQUIDO|CANCELAMENTOS ITEM|DESCONTO|ACRESCIMOS)\\s*:?\\s*" + RE_VALOR + "$");
     var totais = {};
     linhas.forEach(function (l) {
       if (/RESUMO DE FORMAS/.test(l)) { secao = "formas"; return; }
@@ -123,6 +123,9 @@
       "TOTAL LIQUIDO": "total_liquido", "CANCELAMENTOS ITEM": "cancelamentos", "DESCONTO": "desconto", "ACRESCIMOS": "acrescimos" };
     Object.keys(mapa).forEach(function (k) { if (totais[k] != null) c[mapa[k]] = totais[k]; });
     if (totais.SANGRIA != null) c.sangria = Math.abs(totais.SANGRIA);
+    // Devolução: dinheiro devolvido ao cliente, sai da gaveta (entra no "TOTAL SAIDAS" do Diamante)
+    var dev = totais.DEVOLUCAO != null ? totais.DEVOLUCAO : totais.DEVOLUCOES;
+    if (dev != null) c.devolucao = Math.abs(dev);
     if (!c.terminal) erros.push("Não encontrei o número do terminal.");
     if (!c.data) erros.push("Não encontrei a data do movimento.");
     var faltando = FORMAS.filter(function (f) { return !achouForma[f.chave]; }).map(function (f) { return f.nome; });
@@ -136,10 +139,10 @@
     return FORMAS.reduce(function (s, f) { return s + ((c.formas[f.chave] || {})[campo] || 0); }, 0);
   }
 
-  // Dinheiro esperado na gaveta, pela fórmula do Diamante
+  // Dinheiro esperado na gaveta, pela fórmula do Diamante (sangrias e devoluções saem da gaveta)
   function liquidoCalculado(c) {
     var d = c.formas.dinheiro || {};
-    return (d.vendas || 0) + (d.receb || 0) + (c.fundo || 0) - (c.sangria || 0);
+    return (d.vendas || 0) + (d.receb || 0) + (c.fundo || 0) - (c.sangria || 0) - (c.devolucao || 0);
   }
 
   function brl(v) {
@@ -157,7 +160,7 @@
     }
     dif("Soma das vendas por forma × venda bruta", somaFormas(c, "vendas"), c.venda_bruta);
     dif("Soma dos recebimentos por forma × recebimento", somaFormas(c, "receb"), c.recebimento);
-    dif("Total líquido calculado (dinheiro vendas + recebimentos + fundo − sangrias) × total líquido do cupom",
+    dif("Total líquido calculado (dinheiro vendas + recebimentos + fundo − sangrias − devoluções) × total líquido do cupom",
       liquidoCalculado(c), c.total_liquido);
     if (c.sangrias && c.sangrias.length) {
       dif("Lista de sangrias × total de sangrias", c.sangrias.reduce(function (s, v) { return s + v; }, 0), c.sangria);
@@ -281,7 +284,7 @@
   // Palavras do cupom que a leitura da foto pode errar (comparadas sem acento, em maiúsculas)
   var ROTULOS = ["FECHAMENTO DE TURNO", "RESUMO DE FORMAS PAGTO", "RESUMO DO CAIXA", "FORMA PAGTO VENDAS RECBTOS",
     "CARTAO CREDITO", "CARTAO DEBITO", "PIX DELIVERY", "PIX EXTERNO", "DINHEIRO", "CARTEIRA", "PIX",
-    "VENDA BRUTA", "FUNDO DE CAIXA", "SANGRIA", "RECEBIMENTO", "TOTAL ENTRADAS", "TOTAL SAIDAS", "TOTAL CAIXA",
+    "VENDA BRUTA", "FUNDO DE CAIXA", "SANGRIA", "RECEBIMENTO", "DEVOLUCAO", "TOTAL ENTRADAS", "TOTAL SAIDAS", "TOTAL CAIXA",
     "TOTAL LIQUIDO", "CANCELAMENTOS ITEM", "DESCONTO", "ACRESCIMOS"];
   var CAMPOS = ["TERMINAL", "DATA MOV", "HORA ABERTURA", "HORA ENC", "DATA ENC", "TURNO", "OPERADOR"];
 
