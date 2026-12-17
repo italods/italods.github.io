@@ -363,6 +363,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   da câmera; enquanto digita a quantidade (ou bipa pelo teclado/leitor) a câmera recolhe (`.col-digitando`) e a câmera não lê;
   o OK do teclado (`enterkeyhint="done"`) confirma, inclusive no cartão do item; depois o cursor volta para o código se o bipe veio
   do teclado/leitor (`estado.origem`) ou fecha o teclado se veio da câmera.
+  iPhone: o teclado de números não tem Enter (a Apple não deixa); o "✓" da barra de cima só tira o cursor, então sair do campo da
+  quantidade com um número confirma (300 ms depois; OK e "Cancelar este bipe" chegam antes e esse não faz nada).
 - **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem ("Eu escolho os produtos" = busca/bipe e
   "Pôr na lista", bipe com 1 resultado entra sozinho; lugar do mapa com módulos, curva A,
   estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque

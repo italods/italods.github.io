@@ -468,7 +468,18 @@
           el.classList.add("col-digitando"); paraOTopo();
         }
       });
-      el.addEventListener("focusout", function () {
+      el.addEventListener("focusout", function (ev) {
+        // iPhone: o teclado de números não tem Enter; o "✓" (Concluído) da barra de cima só tira o cursor do campo.
+        // Por isso, sair do campo da quantidade com um número válido também confirma. Se foi para tocar em OK ou
+        // "Cancelar este bipe", eles chegam antes do tempo acabar e este não faz nada (o bipe já não é o mesmo).
+        if (ev.target.id === "col-qtd-nova" && estado.aguardando) {
+          var esperando = estado.aguardando, campo = ev.target;
+          setTimeout(function () {
+            if (estado.aguardando !== esperando || estado.vista !== "bipando" || !campo.isConnected) return;
+            if (!String(campo.value).trim()) return;
+            confirmarQtd();
+          }, 300);
+        }
         setTimeout(function () {
           var a = document.activeElement;
           if (!digitandoQtd() && !(a && a.id === "col-codigo" && estado.origem === "teclado")) el.classList.remove("col-digitando");
