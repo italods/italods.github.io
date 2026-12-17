@@ -434,8 +434,13 @@
         });
       },
       coletasEnviadas: function (limite) {
-        return cliente.from("coletas").select("id, nome, tipo, produtos, unidades, criada_em, enviada_em, enviada_por, drive_em")
+        return cliente.from("coletas").select("id, nome, tipo, produtos, unidades, criada_em, enviada_em, enviada_por, drive_em, drive_pedido")
           .order("enviada_em", { ascending: false }).limit(limite || 30).then(resultado("carregar as coletas"), falhaRede("carregar as coletas"));
+      },
+      // Coleta já enviada: manda (de novo) o arquivo para a pasta do Drive; o script do Google leva em até 1 minuto
+      coletaParaDrive: function (idColeta, arquivo) {
+        return cliente.from("coletas").update({ drive_pedido: true, drive_em: null, arquivo_nome: arquivo.nome, arquivo_texto: arquivo.texto })
+          .eq("id", idColeta).then(resultado("mandar para o Drive"), falhaRede("mandar para o Drive"));
       },
       coletaItens: function (idColeta) {
         return cliente.from("coletas").select("*").eq("id", idColeta).single().then(resultado("abrir a coleta"), falhaRede("abrir a coleta"));
@@ -953,8 +958,15 @@
       },
       enviarColeta: function (linha) {
         var l = ler("coletas").filter(function (x) { return x.id !== linha.id; });
-        l.unshift(Object.assign({}, linha, { enviada_em: new Date().toISOString(), enviada_por: EMAIL, drive_em: null }));
+        // demonstração: finge que o script do Google já levou o arquivo para o Drive
+        l.unshift(Object.assign({}, linha, { enviada_em: new Date().toISOString(), enviada_por: EMAIL, drive_em: linha.drive_pedido ? new Date().toISOString() : null }));
         gravar("coletas", l.slice(0, 50));
+        return Promise.resolve(null);
+      },
+      coletaParaDrive: function (idColeta, arquivo) {
+        gravar("coletas", ler("coletas").map(function (x) {
+          return x.id === idColeta ? Object.assign({}, x, { drive_pedido: true, drive_em: new Date().toISOString(), arquivo_nome: arquivo.nome, arquivo_texto: arquivo.texto }) : x;
+        }));
         return Promise.resolve(null);
       },
       enviarPendente: function (p, foto) {

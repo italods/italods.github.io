@@ -39,6 +39,10 @@ function instalar() {
       .onWeekDay(ScriptApp.WeekDay.SUNDAY)
       .atHour(23).create();
   }
+  if (typeof enviarColetas == "function") {
+    ScriptApp.newTrigger("enviarColetas")
+      .timeBased().everyMinutes(1).create();
+  }
   verificar();
   Logger.log("Pronto: envio ligado.");
 }

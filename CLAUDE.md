@@ -57,7 +57,7 @@ sistema/
                       Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
   js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
   js/coletor.js     ← coletor de código de barras (puras + testes): achar pelo código de barras/código, somar bipes, quantidade,
-                      resumo, TXT (provisório código;quantidade até chegar o exemplo do coletor do Diamante), nome do arquivo
+                      resumo, TXT do Diamante (código de barras 14 dígitos;quantidade 4 casas, CRLF), nome <nome>-DDMMAAAA_HHMMSS.txt
   js/coletor-tela.js ← tela "Coletor" (#coletor, Dia a dia): câmera/leitor Bluetooth/digitar, coleta guardada no celular
                       (localStorage "veneza.coletas", cadastro em "veneza.catalogo"), fora do cadastro = foto + quantidade
   js/inventario.js  ← inventário rotativo (puras + testes): resultado (bateu, diferente em unidades e R$ pelo custo estimado ou
@@ -125,6 +125,9 @@ supabase/functions/cupons-drive/ ← função do Supabase (Deno): recebe os PDFs
                       confere): mudou um, copie e publique a função de novo (verify_jwt = false)
 supabase/apps-script/cupons-drive.gs ← Google Apps Script que roda na conta da loja (script.google.com) e manda
                       os PDFs da pasta. No repositório a SENHA fica "COLE_AQUI_A_SENHA" (a verdadeira só no Google)
+supabase/apps-script/coletor.gs ← no MESMO projeto dos cupons (usa a SENHA de lá): a cada minuto chama
+                      coletor_drive_pendentes/coletor_drive_feito (RPC com a chave anon) e grava os .txt do coletor na
+                      pasta "Coletor Veneza" do Drive (instalarColetor uma vez; o instalar() dos cupons recria o gatilho)
 supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada usuário) e o pg_cron "avisos-noite"
                       (00:00 UTC = 21h do Piauí) que chama a função supabase/functions/avisos (verify_jwt = false;
                       chaves VAPID criadas pela função em segredos_internos; mesma senha x-cron do cupons-drive)
@@ -158,7 +161,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   projeto Supabase e a chave pública `anon`. Nunca a `service_role`, senhas ou e-mails reais de
   autorizados (eles vão direto no banco).
 - **Segurança no banco**: RLS ligado em todas as tabelas; só quem está em `usuarios_autorizados`
-  lê ou grava (`public.autorizado()`). Visitante sem login (`anon`) não tem acesso a nada.
+  lê ou grava (`public.autorizado()`). Visitante sem login (`anon`) não tem acesso a nada (exceções: as funções
+  públicas do Veneza Escuta e `coletor_drive_pendentes/feito`, que só respondem com a senha de `segredos_internos`).
 - **Dinheiro sempre em centavos inteiros** (`bigint` no banco, inteiros no JS). Nada de float nas
   contas; `toLocaleString("pt-BR", {style:"currency", currency:"BRL"})` só para mostrar.
 - Fórmulas: `Esperado = Fundo + Vendas dinheiro + Recebimentos dinheiro + Suprimentos − Sangrias`;
@@ -348,8 +352,13 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
 - **Coletor** (dez/2026, no lugar do coletor pago do Diamante): nova coleta (nome, para quê, cada bipe soma 1 ou pergunta a
   quantidade), bipar pela câmera, leitor Bluetooth (funciona como teclado no campo) ou digitando; tudo fica no celular até
   "Enviar para o sistema" (funciona sem internet). Código fora do cadastro: foto do produto (reduzida no aparelho) + quantidade →
-  "Fora do cadastro (para lançar)"; "Já lancei" apaga a foto. Falta: o formato do TXT do Diamante (o Italo vai mandar o exemplo)
-  e a ida do arquivo para uma pasta do Drive da loja pelo Apps Script (o Google Drive para computador leva ao PC).
+  "Fora do cadastro (para lançar)"; "Já lancei" apaga a foto.
+  **Arquivo para o Diamante** (dez/2026, exemplo do Italo `bala-15112026_150319.txt`): `Coletor.txt` = uma linha por produto
+  `00000078921481;70,0000` (código de barras com 14 dígitos; sem código de barras, o código do Diamante com 14 dígitos;
+  quantidade com vírgula e 4 casas), CRLF; fora do cadastro também vai (cadastrar antes de importar). No fim da coleta,
+  "Enviar e salvar no Drive" grava a coleta com `arquivo_nome`/`arquivo_texto` prontos e `drive_pedido`; o `coletor.gs` leva
+  para a pasta "Coletor Veneza" (o Google Drive para computador leva ao PC do retaguarda) e confirma (`drive_em`,
+  `drive_arquivo`). Em "Enviadas": No Drive / Indo para o Drive… (olha de novo a cada 20 s) / "Mandar para o Drive".
 - **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem ("Eu escolho os produtos" = busca/bipe e
   "Pôr na lista", bipe com 1 resultado entra sozinho; lugar do mapa com módulos, curva A,
   estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque

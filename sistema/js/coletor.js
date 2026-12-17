@@ -2,7 +2,11 @@
  * Coletor de código de barras (puras + testes em tests/coletor.test.js). A coleta fica no celular até enviar:
  * { id, nome, tipo, modo ("soma" = cada bipe soma 1, "pergunta" = digita a quantidade), criada_em, itens: [...] }.
  * Item: { ean, codigo (do Diamante, null = fora do cadastro), descricao, unidade, qtd, foto (só dos pendentes) }.
- * O arquivo TXT ainda é provisório (código;quantidade): o formato do coletor do Diamante entra quando chegar o exemplo.
+ * Arquivo TXT no formato do coletor do Diamante (exemplo do Italo, dez/2026): uma linha por produto,
+ * "código de barras com 14 dígitos (zeros à esquerda);quantidade com vírgula e 4 casas", fim de linha do Windows (CRLF).
+ *   00000078921481;70,0000
+ *   07899320355258;7,0000
+ * Nome: <nome da coleta>-DDMMAAAA_HHMMSS.txt (ex.: bala-15112026_150319.txt).
  */
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) module.exports = fabrica();
@@ -94,29 +98,62 @@
     return Number(q).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
   }
 
-  // TXT provisório: uma linha por produto, "código de barras;quantidade" (vírgula decimal), fim de linha do Windows
+  // Código do arquivo: o código de barras com 14 dígitos; sem código de barras, o código do Diamante com 14 dígitos
+  function codigo14(it) {
+    var d = semZeros(it.ean) || semZeros(it.codigo);
+    if (!d) return null;
+    return d.length >= 14 ? d : ("00000000000000" + d).slice(-14);
+  }
+
+  // Quantidade com vírgula e 4 casas (1,25 → "1,2500"), sem float: arredonda na 4ª casa
+  function qtd4(q) {
+    var n = Math.round(Number(q) * 10000);
+    var inteiro = Math.floor(n / 10000), resto = String(n % 10000);
+    return inteiro + "," + ("0000" + resto).slice(-4);
+  }
+
+  // TXT do Diamante, na ordem em que foi bipado (a lista guarda o mais recente no topo)
   function txt(coleta) {
-    return (coleta.itens || []).slice().reverse().map(function (it) {
-      return (it.ean || String(it.codigo)) + ";" + String(it.qtd).replace(".", ",");
-    }).join("\r\n") + "\r\n";
+    var linhas = (coleta.itens || []).slice().reverse().filter(function (it) { return codigo14(it) && Number(it.qtd) > 0; })
+      .map(function (it) { return codigo14(it) + ";" + qtd4(it.qtd); });
+    return linhas.length ? linhas.join("\r\n") + "\r\n" : "";
   }
 
-  function nomeArquivo(coleta) {
-    var base = String(coleta.nome || "coleta").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "COLETA";
-    var d = new Date(coleta.criada_em);
-    var dd = ("0" + d.getDate()).slice(-2), mm = ("0" + (d.getMonth() + 1)).slice(-2);
-    return base + "-" + dd + "-" + mm + ".txt";
+  function doisDig(n) { return ("0" + n).slice(-2); }
+
+  // <nome>-DDMMAAAA_HHMMSS.txt, com a hora em que o arquivo foi gerado (quando = Date; padrão: agora)
+  function nomeArquivo(coleta, quando) {
+    var base = String(coleta.nome || "coleta").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "coleta";
+    var d = quando || new Date();
+    return base + "-" + doisDig(d.getDate()) + doisDig(d.getMonth() + 1) + d.getFullYear() + "_" +
+      doisDig(d.getHours()) + doisDig(d.getMinutes()) + doisDig(d.getSeconds()) + ".txt";
   }
 
-  // Linha da coleta para a tabela coletas (sem as fotos, que vão para a pasta)
-  function paraBanco(coleta) {
-    var r = resumo(coleta);
-    return { id: coleta.id, nome: coleta.nome, tipo: coleta.tipo, criada_em: coleta.criada_em, produtos: r.produtos, unidades: r.unidades,
+  /*
+   * Linha da coleta para a tabela coletas (sem as fotos, que vão para a pasta). opcoes.drive = true: o script do Google
+   * leva o arquivo para a pasta do Drive (arquivo_nome/arquivo_texto já prontos, gerados aqui no aparelho).
+   */
+  function paraBanco(coleta, opcoes) {
+    var r = resumo(coleta), o = opcoes || {};
+    var linha = { id: coleta.id, nome: coleta.nome, tipo: coleta.tipo, criada_em: coleta.criada_em, produtos: r.produtos, unidades: r.unidades,
       itens: coleta.itens.map(function (it) { return { ean: it.ean, codigo: it.codigo, descricao: it.descricao, unidade: it.unidade, qtd: it.qtd }; }) };
+    if (o.drive) {
+      linha.drive_pedido = true;
+      linha.arquivo_nome = nomeArquivo(coleta, o.quando);
+      linha.arquivo_texto = txt(coleta);
+    }
+    return linha;
+  }
+
+  // Situação da coleta enviada em relação ao Drive (para a lista "Enviadas")
+  function situacaoDrive(c) {
+    if (c.drive_em) return "no_drive";
+    if (c.drive_pedido) return "indo";
+    return "fora";
   }
 
   return { TIPOS: TIPOS, uuid: uuid, novaColeta: novaColeta, soDigitos: soDigitos, achar: achar, lerQtd: lerQtd, chave: chave,
     adicionar: adicionar, mudarQtd: mudarQtd, remover: remover, anotar: anotar, resumo: resumo, qtdTexto: qtdTexto, txt: txt,
-    nomeArquivo: nomeArquivo, paraBanco: paraBanco };
+    codigo14: codigo14, qtd4: qtd4, nomeArquivo: nomeArquivo, paraBanco: paraBanco, situacaoDrive: situacaoDrive };
 });

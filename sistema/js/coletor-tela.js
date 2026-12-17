@@ -3,7 +3,8 @@
  * quantidade por bipe ou digitada, lista da coleta e, no fim, enviar ao sistema ou baixar o TXT. A coleta fica no celular
  * (localStorage "veneza.coletas") até enviar: funciona sem internet. O cadastro também fica guardado ("veneza.catalogo").
  * Código fora do cadastro: foto reduzida (~60 KB) + quantidade → coletor_pendentes, para o Italo lançar no Diamante.
- * Contas em coletor.js.
+ * "Enviar e salvar no Drive": a coleta vai com o TXT do Diamante pronto e o script do Google (supabase/apps-script/coletor.gs)
+ * grava o arquivo na pasta "Coletor Veneza" do Drive em até 1 minuto. Contas em coletor.js.
  */
 (function () {
   "use strict";
@@ -22,6 +23,8 @@
     return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
   function erroTabela(e) {
+    if (/arquivo_nome|arquivo_texto|drive_arquivo/i.test(e && e.message || ""))
+      return new Error("Falta atualizar o coletor no banco para o arquivo do Drive: cole o supabase/coletor.sql no SQL Editor e rode. A coleta continua no celular.");
     return /coletas|coletor_pendentes|coletor-fotos|Bucket not found/i.test(e && e.message || "")
       ? new Error("Falta criar o coletor no banco: cole o supabase/coletor.sql no SQL Editor e rode.") : e;
   }
@@ -109,8 +112,12 @@
     else if (estado.enviadas === "erro") html += '<p class="suave mini">Não consegui carregar agora.</p>';
     else if (!estado.enviadas.length) html += '<p class="suave mini">Nenhuma coleta enviada ainda.</p>';
     else html += '<ul class="produtos-lista">' + estado.enviadas.map(function (c) {
+      var sit = K.situacaoDrive(c), drive = sit === "no_drive" ? '<span class="etiqueta sit-resolvido">No Drive · ' + dataHora(c.drive_em) + "</span>"
+        : sit === "indo" ? '<span class="etiqueta sit-pendente">Indo para o Drive…</span>'
+        : '<button type="button" class="botao pequeno" data-drive="' + c.id + '">Mandar para o Drive</button>';
       return '<li><div class="produto-nome">' + esc(c.nome) + '</div><div class="produto-preco"><button type="button" class="botao fantasma pequeno" data-baixar="' + c.id + '">Baixar TXT</button></div>' +
-        '<div class="produto-info suave">' + esc(K.TIPOS[c.tipo] || c.tipo) + " · " + numeroBR(c.produtos) + " itens · " + q(c.unidades) + " unidades · enviada " + dataHora(c.enviada_em) + "</div></li>";
+        '<div class="produto-info suave">' + esc(K.TIPOS[c.tipo] || c.tipo) + " · " + numeroBR(c.produtos) + " itens · " + q(c.unidades) + " unidades · enviada " + dataHora(c.enviada_em) + "</div>" +
+        '<div class="col-drive">' + drive + (sit === "no_drive" ? ' <button type="button" class="botao fantasma pequeno" data-drive="' + c.id + '">Mandar de novo</button>' : "") + "</div></li>";
     }).join("") + "</ul>";
     return html + "</div>";
   }
@@ -169,12 +176,16 @@
       '<div class="kpi"><span class="kpi-rotulo">Unidades</span><span class="kpi-valor">' + q(r.unidades) + '</span><span class="kpi-sub"></span></div></div>';
     if (r.desconhecidos) html += '<div class="resultado aviso"><p class="mini">' + numeroBR(r.desconhecidos) + (r.desconhecidos === 1 ? " código não está" : " códigos não estão") +
       " no cadastro" + (r.semFoto ? " (" + numeroBR(r.semFoto) + " sem foto)" : "") + '. Vão para "Fora do cadastro" para você lançar no Diamante.</p></div>';
-    html += '<p class="suave mini">Arquivo: <strong>' + esc(K.nomeArquivo(c)) + "</strong> (formato provisório: código;quantidade, até chegar o exemplo do coletor do Diamante).</p>" +
-      '<div class="acoes col-acoes-fim"><button type="button" class="botao primario" data-acao="enviar"' + (r.produtos ? "" : " disabled") + '>Enviar para o sistema</button>' +
+    var linhas = K.txt(c).split("\r\n").filter(Boolean).length;
+    html += '<p class="suave mini">Arquivo para importar no Diamante: <strong>' + esc(K.nomeArquivo(c)) + "</strong> · " + numeroBR(linhas) + (linhas === 1 ? " linha" : " linhas") + "</p>";
+    if (r.desconhecidos) html += '<p class="suave mini">Os códigos fora do cadastro também vão no arquivo: cadastre no Diamante antes de importar.</p>';
+    html += '<div class="acoes col-acoes-fim"><button type="button" class="botao primario" data-acao="enviar-drive"' + (r.produtos ? "" : " disabled") + '>Enviar e salvar no Drive</button>' +
       '<button type="button" class="botao" data-acao="baixar"' + (r.produtos ? "" : " disabled") + '>Baixar o TXT neste aparelho</button>' +
       '<button type="button" class="botao" data-acao="continuar">Continuar bipando</button>' +
+      '<button type="button" class="botao fantasma" data-acao="enviar"' + (r.produtos ? "" : " disabled") + '>Só enviar para o sistema (sem arquivo)</button>' +
       '<button type="button" class="botao fantasma" data-acao="descartar">Apagar esta coleta</button></div>' +
-      '<p class="suave mini">Depois de enviada, a coleta sai do celular e fica em "Enviadas". A ida automática para a pasta do computador entra junto com o formato do TXT.</p></div>';
+      '<p class="suave mini">"Enviar e salvar no Drive": o arquivo aparece na pasta <strong>Coletor Veneza</strong> do Drive da loja em até 1 minuto ' +
+      "e chega ao computador pelo Google Drive. A coleta sai do celular e fica em \"Enviadas\". Sem internet agora? Ela continua no celular até conseguir.</p></div>";
     return html;
   }
 
@@ -275,10 +286,10 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
-  function enviar(botao) {
+  function enviar(botao, drive) {
     var c = estado.atual;
     u.ocupado(botao, true, "Enviando…");
-    u.db.enviarColeta(K.paraBanco(c)).then(function () {
+    u.db.enviarColeta(K.paraBanco(c, { drive: !!drive, quando: new Date() })).then(function () {
       var fora = c.itens.filter(function (it) { return it.codigo == null; });
       return fora.reduce(function (p, it) {
         return p.then(function () {
@@ -288,7 +299,7 @@
       }, Promise.resolve());
     }).then(function () {
       gravarLocal(lerLocal().filter(function (x) { return x.id !== c.id; }));
-      u.toast("Coleta enviada.");
+      u.toast(drive ? "Coleta enviada. O arquivo vai para o Drive em até 1 minuto." : "Coleta enviada.");
       estado.atual = null; estado.vista = "inicio"; estado.enviadas = null; estado.pendentes = null;
       desenhar(); carregarListas();
     }, function (e) {
@@ -298,8 +309,23 @@
     });
   }
 
+  // Enquanto alguma coleta está "Indo para o Drive", olha de novo a cada 20 s (até 5 minutos)
+  var espera = null;
+  function verificarDrive(vezes) {
+    clearTimeout(espera);
+    var n = vezes == null ? 15 : vezes;
+    if (n <= 0 || !Array.isArray(estado.enviadas) || !estado.enviadas.some(function (c) { return K.situacaoDrive(c) === "indo"; })) return;
+    espera = setTimeout(function () {
+      if (estado.vista !== "inicio" || !$("coletor-conteudo") || !$("coletor-conteudo").offsetParent) return;
+      u.db.coletasEnviadas(20).then(function (l) {
+        estado.enviadas = l || [];
+        if (estado.vista === "inicio") { desenharMantendoNome(); verificarDrive(n - 1); }
+      }, function () { verificarDrive(n - 1); });
+    }, 20000);
+  }
+
   function carregarListas() {
-    u.db.coletasEnviadas(20).then(function (l) { estado.enviadas = l || []; }, function (e) { estado.enviadas = "erro"; if (!/internet|rede/i.test(e.message)) u.mostrarErro(erroTabela(e)); })
+    u.db.coletasEnviadas(20).then(function (l) { estado.enviadas = l || []; verificarDrive(); }, function (e) { estado.enviadas = "erro"; if (!/internet|rede/i.test(e.message)) u.mostrarErro(erroTabela(e)); })
       .then(function () { return u.db.pendentesColetor(); })
       .then(function (l) { estado.pendentes = l || []; }, function () { estado.pendentes = "erro"; })
       .then(function () { if (estado.vista === "inicio") { desenhar(); carregarFotos(); } });
@@ -347,7 +373,8 @@
     if (d.acao === "continuar") { ir("bipando"); return; }
     if (d.acao === "cancelar-qtd") { estado.aguardando = null; redesenharBipando(); return; }
     if (d.acao === "baixar") { baixar(K.nomeArquivo(estado.atual), K.txt(estado.atual)); return; }
-    if (d.acao === "enviar") { enviar(b); return; }
+    if (d.acao === "enviar") { enviar(b, false); return; }
+    if (d.acao === "enviar-drive") { enviar(b, true); return; }
     if (d.acao === "descartar") {
       if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "Tocar de novo para apagar"; return; }
       gravarLocal(lerLocal().filter(function (x) { return x.id !== estado.atual.id; }));
@@ -364,8 +391,23 @@
     if (d.tirar) { estado.atual = K.remover(estado.atual, d.tirar); estado.foco = null; salvarAtual(); redesenharBipando(); return; }
     if (d.baixar) {
       u.ocupado(b, true, "…");
-      u.db.coletaItens(d.baixar).then(function (c) { baixar(K.nomeArquivo(c), K.txt(c)); }, function (e) { u.mostrarErro(erroTabela(e)); })
-        .then(function () { u.ocupado(b, false); });
+      u.db.coletaItens(d.baixar).then(function (c) {
+        if (c.arquivo_nome && c.arquivo_texto) baixar(c.arquivo_nome, c.arquivo_texto);
+        else baixar(K.nomeArquivo(c, new Date(c.enviada_em)), K.txt(c));
+      }, function (e) { u.mostrarErro(erroTabela(e)); }).then(function () { u.ocupado(b, false); });
+      return;
+    }
+    if (d.drive) {
+      u.ocupado(b, true, "…");
+      u.db.coletaItens(d.drive).then(function (c) {
+        var arq = c.arquivo_nome && c.arquivo_texto ? { nome: c.arquivo_nome, texto: c.arquivo_texto } : { nome: K.nomeArquivo(c, new Date()), texto: K.txt(c) };
+        if (!arq.texto) throw new Error("Esta coleta não tem itens para o arquivo.");
+        return u.db.coletaParaDrive(c.id, arq);
+      }).then(function () {
+        u.toast("O arquivo vai para o Drive em até 1 minuto.");
+        estado.enviadas = (estado.enviadas || []).map(function (x) { return x.id === d.drive ? Object.assign({}, x, { drive_pedido: true, drive_em: null }) : x; });
+        desenhar(); carregarFotos(); verificarDrive();
+      }, function (e) { u.ocupado(b, false); u.mostrarErro(erroTabela(e)); });
       return;
     }
     if (d.foto) { u.db.fotoPendente(d.foto).then(function (url) { window.open(url, "_blank", "noopener"); }, u.mostrarErro); return; }
