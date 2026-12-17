@@ -1288,6 +1288,16 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .col-teclado .botao { min-height: 56px; font-size: 1.5rem; font-weight: 800; padding: 0; }
 .col-teclado .botao, .col-teclado-fim .botao { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .col-teclado .botao:active { background: var(--primaria-fraca); }
+/* No celular o teclado da quantidade fica preso embaixo, perto do polegar (pedido do Italo) */
+@media (max-width: 1023px) {
+  .col-atual.col-pedindo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 560px; margin: 0 auto;
+    border-radius: 18px 18px 0 0; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); background: var(--superficie);
+    color: var(--texto); border-top: 1px solid var(--borda); box-shadow: 0 -8px 28px rgba(0, 0, 0, .18); gap: 2px; }
+  .col-atual.col-pedindo.fora { background: var(--aviso-fundo); }
+  .col-pedindo .col-visor { margin: 6px 0 2px; min-height: 52px; }
+  .col-pedindo .col-teclado .botao, .col-pedindo .col-teclado-fim .botao { min-height: 52px; }
+  .col-esperando { padding-bottom: 470px; }
+}
 .col-teclado-fim { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
 .col-teclado-fim .botao { min-height: 56px; font-size: 1.15rem; }
 .col-form-edit { display: contents; }
