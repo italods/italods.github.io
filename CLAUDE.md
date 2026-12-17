@@ -366,7 +366,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   **Teclado da tela** (dez/2026, pedido do Italo): no "Pergunta a quantidade", o iPhone não abre o teclado sozinho depois de um bipe
   da câmera (o Safari só abre com toque) e o teclado de números dele não tem Enter. Por isso a quantidade é digitada num teclado
   desenhado na tela (1–9, vírgula, 0, apagar, Cancelar, OK grande; `Coletor.digitar`), que aparece no lugar da câmera
-  (`.col-esperando`), preso EMBAIXO da tela no celular (<1024px, perto do polegar, pedido do Italo); teclado físico/Bluetooth
+  (`.col-esperando`), preso EMBAIXO da tela no celular (<1024px, perto do polegar, pedido do Italo) com o fundo levemente
+  escurecido (rgba .35, a lista fica apagada mas visível); teclado físico/Bluetooth
   também digita (números, vírgula, Backspace, Enter, Esc).
 - **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem ("Eu escolho os produtos" = busca/bipe e
   "Pôr na lista", bipe com 1 resultado entra sozinho; lugar do mapa com módulos, curva A,

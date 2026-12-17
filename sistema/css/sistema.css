@@ -1297,6 +1297,8 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
   .col-pedindo .col-visor { margin: 6px 0 2px; min-height: 52px; }
   .col-pedindo .col-teclado .botao, .col-pedindo .col-teclado-fim .botao { min-height: 52px; }
   .col-esperando { padding-bottom: 470px; }
+  /* Fundo levemente escurecido atrás do teclado (a lista dos já bipados fica apagada, sem sumir) */
+  .col-esperando::before { content: ""; position: fixed; inset: 0; z-index: 14; background: rgba(12, 20, 16, .35); }
 }
 .col-teclado-fim { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
 .col-teclado-fim .botao { min-height: 56px; font-size: 1.15rem; }
