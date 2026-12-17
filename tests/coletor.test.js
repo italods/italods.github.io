@@ -137,3 +137,16 @@ test("script do Drive: grava cada arquivo na pasta e confirma; não duplica se j
   ctx.enviarColetas();                    // fila vazia: só pergunta
   assert.equal(chamadas.length, 4);
 });
+
+test("teclado de números da tela", () => {
+  const seq = (teclas) => teclas.reduce((a, k) => C.digitar(a, k), "");
+  assert.equal(seq(["1", "2"]), "12");
+  assert.equal(seq(["0", "5"]), "5");
+  assert.equal(seq([",", "5"]), "0,5");
+  assert.equal(seq(["1", ",", ",", "2", "5", "0", "9"]), "1,250");
+  assert.equal(seq(["1", "2", "3", "4", "5", "6", "7"]), "123456");
+  assert.equal(seq(["1", "2", "apagar"]), "1");
+  assert.equal(seq(["1", "2", "limpar"]), "");
+  assert.equal(seq(["x", "1"]), "1");
+  assert.equal(C.lerQtd(seq(["1", ",", "5"])), 1.5);
+});

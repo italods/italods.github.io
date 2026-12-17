@@ -74,7 +74,12 @@
     if (estado.vista === "bipando") el.innerHTML = telaBipando();
     else if (estado.vista === "fim") el.innerHTML = telaFim();
     else el.innerHTML = telaInicio();
-    if (estado.vista === "bipando" && estado.aguardando) { var i = $("col-qtd-nova"); if (i) { i.focus(); paraOTopo(); } }
+    // Esperando a quantidade: a câmera recolhe e o teclado da tela fica no lugar dela (sem o teclado do celular)
+    el.classList.toggle("col-esperando", estado.vista === "bipando" && !!estado.aguardando);
+    if (estado.vista === "bipando" && estado.aguardando) {
+      if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur();
+      paraOTopo();
+    }
   }
 
   function chips(nome, opcoes, atual) {
@@ -130,10 +135,14 @@
     // O produto da vez fica no topo (visível com o teclado aberto); a câmera e o código vêm depois
     if (estado.aguardando) {
       var a = estado.aguardando;
-      html += '<div class="col-atual' + (a.produto ? "" : " fora") + '"><b>' + esc(a.produto ? a.produto.descricao : "Fora do cadastro") + '</b><span class="suave mini">' + esc(a.lido) +
-        (a.produto && a.produto.preco != null ? " · " + u.brl(a.produto.preco) : "") + '</span><form class="col-digitar" id="col-form-qtd" autocomplete="off"><label class="campo"><span>Quantidade</span>' +
-        '<input type="text" id="col-qtd-nova" inputmode="decimal" enterkeyhint="done" placeholder="Ex.: 12" /></label><button type="submit" class="botao primario">OK</button></form>' +
-        '<button type="button" class="botao fantasma pequeno" data-acao="cancelar-qtd">Cancelar este bipe</button></div>';
+      html += '<div class="col-atual col-pedindo' + (a.produto ? "" : " fora") + '"><b>' + esc(a.produto ? a.produto.descricao : "Fora do cadastro") + '</b><span class="suave mini">' + esc(a.lido) +
+        (a.produto && a.produto.preco != null ? " · " + u.brl(a.produto.preco) : "") + "</span>" +
+        '<div class="col-visor" id="col-visor" role="status" aria-label="Quantidade">' + visor() + "</div>" +
+        '<div class="col-teclado">' + ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "apagar"].map(function (k) {
+          return '<button type="button" class="botao" data-tecla="' + k + '"' + (k === "apagar" ? ' aria-label="Apagar">⌫' : ">" + k) + "</button>";
+        }).join("") + "</div>" +
+        '<div class="col-teclado-fim"><button type="button" class="botao fantasma" data-acao="cancelar-qtd">Cancelar</button>' +
+        '<button type="button" class="botao primario" data-acao="ok-qtd">OK</button></div></div>';
     } else if (estado.foco) {
       var it = c.itens.filter(function (x) { return K.chave(x) === estado.foco; })[0];
       if (it) html += cartaoItem(it);
@@ -216,7 +225,14 @@
   }
   function digitandoQtd() {
     var a = document.activeElement;
-    return !!(a && (a.id === "col-qtd-nova" || (a.dataset && a.dataset.qtd)));
+    return !!estado.aguardando || !!(a && a.dataset && a.dataset.qtd);
+  }
+  function visor() {
+    return estado.digitado ? esc(estado.digitado) : '<span class="suave">Quantidade</span>';
+  }
+  function tecla(k) {
+    estado.digitado = K.digitar(estado.digitado, k);
+    var v = $("col-visor"); if (v) v.innerHTML = visor();
   }
   function laco() {
     if (!rodando || !video) return;
@@ -262,7 +278,7 @@
     var prod = indice ? K.achar(indice, d) : null;
     if (navigator.vibrate) navigator.vibrate(prod ? 60 : [60, 80, 60]);
     estado.aviso = prod ? null : "O código " + d + " não está no cadastro. Ficou na lista: tire uma foto do produto.";
-    if (estado.atual.modo === "pergunta") { estado.aguardando = { lido: d, produto: prod }; redesenharBipando(); return; }
+    if (estado.atual.modo === "pergunta") { estado.aguardando = { lido: d, produto: prod }; estado.digitado = ""; redesenharBipando(); return; }
     var r = K.adicionar(estado.atual, d, prod, 1);
     estado.atual = r.coleta; estado.foco = K.chave(r.item);
     salvarAtual(); redesenharBipando();
@@ -270,8 +286,9 @@
   }
 
   function confirmarQtd() {
-    var n = K.lerQtd($("col-qtd-nova").value);
+    var n = K.lerQtd(estado.digitado);
     if (n == null) { u.mostrarErro(new Error("Digite a quantidade (ex.: 12 ou 1,5).")); return; }
+    estado.digitado = "";
     var a = estado.aguardando, r = K.adicionar(estado.atual, a.lido, a.produto, n);
     estado.atual = r.coleta; estado.foco = K.chave(r.item); estado.aguardando = null;
     salvarAtual(); redesenharBipando(); proximoBipe();
@@ -403,7 +420,9 @@
     }
     if (d.acao === "terminar") { salvarAtual(); ir("fim"); return; }
     if (d.acao === "continuar") { ir("bipando"); return; }
-    if (d.acao === "cancelar-qtd") { estado.aguardando = null; redesenharBipando(); proximoBipe(); return; }
+    if (d.acao === "cancelar-qtd") { estado.aguardando = null; estado.digitado = ""; redesenharBipando(); proximoBipe(); return; }
+    if (d.acao === "ok-qtd") { confirmarQtd(); return; }
+    if (d.tecla) { tecla(d.tecla); return; }
     if (d.acao === "baixar") { baixar(K.nomeArquivo(estado.atual), K.txt(estado.atual)); return; }
     if (d.acao === "enviar") { enviar(b, false); return; }
     if (d.acao === "enviar-drive") { enviar(b, true); return; }
@@ -460,26 +479,16 @@
       u = utilidades;
       var el = $("coletor-conteudo");
       el.addEventListener("click", aoClicar);
+      document.addEventListener("keydown", function (ev) { window.ColetorTela.teclaFisica(ev); });
       // Digitando a quantidade: a câmera recolhe para o produto e o campo caberem acima do teclado
       el.addEventListener("focusin", function (ev) {
         var t = ev.target;
         // e no código também, quando os bipes estão vindo do teclado/leitor (sem usar a câmera)
-        if (t.id === "col-qtd-nova" || (t.dataset && t.dataset.qtd) || (t.id === "col-codigo" && estado.origem === "teclado")) {
+        if ((t.dataset && t.dataset.qtd) || (t.id === "col-codigo" && estado.origem === "teclado")) {
           el.classList.add("col-digitando"); paraOTopo();
         }
       });
       el.addEventListener("focusout", function (ev) {
-        // iPhone: o teclado de números não tem Enter; o "✓" (Concluído) da barra de cima só tira o cursor do campo.
-        // Por isso, sair do campo da quantidade com um número válido também confirma. Se foi para tocar em OK ou
-        // "Cancelar este bipe", eles chegam antes do tempo acabar e este não faz nada (o bipe já não é o mesmo).
-        if (ev.target.id === "col-qtd-nova" && estado.aguardando) {
-          var esperando = estado.aguardando, campo = ev.target;
-          setTimeout(function () {
-            if (estado.aguardando !== esperando || estado.vista !== "bipando" || !campo.isConnected) return;
-            if (!String(campo.value).trim()) return;
-            confirmarQtd();
-          }, 300);
-        }
         setTimeout(function () {
           var a = document.activeElement;
           if (!digitandoQtd() && !(a && a.id === "col-codigo" && estado.origem === "teclado")) el.classList.remove("col-digitando");
@@ -497,7 +506,6 @@
           var i = $("col-codigo"), v = i.value; i.value = ""; bipou(v, "teclado");
           if (!estado.aguardando) { var j = $("col-codigo"); if (j) j.focus(); }
         }
-        if (ev.target.id === "col-form-qtd") confirmarQtd();
         if (ev.target.classList.contains("col-form-edit")) { var campo = ev.target.querySelector("[data-qtd]"); if (campo) aplicarQtd(campo, true); }
       });
       el.addEventListener("change", function (ev) {
@@ -511,6 +519,19 @@
           }, u.mostrarErro);
         }
       });
+    },
+    // Teclado físico (computador, teclado Bluetooth) enquanto espera a quantidade
+    teclaFisica: function (ev) {
+      if (estado.vista !== "bipando" || !estado.aguardando || !$("col-visor") || !$("col-visor").offsetParent) return;
+      var alvo = ev.target, tag = alvo && alvo.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      var k = ev.key;
+      if (/^[0-9]$/.test(k) || k === "," || k === ".") tecla(k);
+      else if (k === "Backspace") tecla("apagar");
+      else if (k === "Enter") confirmarQtd();
+      else if (k === "Escape") { estado.aguardando = null; estado.digitado = ""; redesenharBipando(); proximoBipe(); }
+      else return;
+      ev.preventDefault();
     },
     mostrar: function () {
       if (estado.vista === "inicio") { estado.enviadas = null; estado.pendentes = null; desenhar(); carregarListas(); }

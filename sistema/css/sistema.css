@@ -1281,7 +1281,15 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .col-topo h2 { margin: 0; font-size: 1.15rem; }
 .col-topo p { margin: 2px 0 0; }
 .col-camera { max-height: 34vh; aspect-ratio: 16 / 9; margin-top: 12px; }
-.col-digitando .col-camera { display: none; }
+.col-digitando .col-camera, .col-esperando .col-camera { display: none; }
+.col-visor { margin: 8px 0 4px; min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--superficie); color: var(--texto); font-size: 2rem; font-weight: 800; border: 2px solid var(--primaria); }
+.col-visor .suave { font-size: 1.1rem; font-weight: 600; }
+.col-teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.col-teclado .botao { min-height: 56px; font-size: 1.5rem; font-weight: 800; padding: 0; }
+.col-teclado .botao, .col-teclado-fim .botao { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.col-teclado .botao:active { background: var(--primaria-fraca); }
+.col-teclado-fim { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
+.col-teclado-fim .botao { min-height: 56px; font-size: 1.15rem; }
 .col-form-edit { display: contents; }
 .col-acoes-item { margin-top: 4px; justify-content: flex-end; }
 .col-atual .botao.fantasma.pequeno { align-self: flex-end; }

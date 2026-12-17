@@ -54,6 +54,25 @@
     return n > 0 && n < 100000 ? n : null;
   }
 
+  /*
+   * Teclado de números da tela (no lugar do teclado do iPhone, que não abre sozinho depois de um bipe da câmera):
+   * atual = o que já foi digitado; tecla = "0".."9", ",", "apagar" ou "limpar". Até 6 dígitos antes da vírgula e 3 depois.
+   */
+  function digitar(atual, tecla) {
+    var t = String(atual || "");
+    if (tecla === "apagar") return t.slice(0, -1);
+    if (tecla === "limpar") return "";
+    if (tecla === "," || tecla === ".") {
+      if (t.indexOf(",") >= 0) return t;
+      return (t || "0") + ",";
+    }
+    if (!/^[0-9]$/.test(tecla)) return t;
+    var partes = t.split(",");
+    if (partes.length === 2) return partes[1].length >= 3 ? t : t + tecla;
+    if (t === "0") return tecla;
+    return t.length >= 6 ? t : t + tecla;
+  }
+
   function chave(it) { return it.codigo != null ? "c" + it.codigo : "e" + semZeros(it.ean); }
 
   /*
@@ -153,7 +172,7 @@
     return "fora";
   }
 
-  return { TIPOS: TIPOS, uuid: uuid, novaColeta: novaColeta, soDigitos: soDigitos, achar: achar, lerQtd: lerQtd, chave: chave,
+  return { TIPOS: TIPOS, uuid: uuid, novaColeta: novaColeta, soDigitos: soDigitos, achar: achar, lerQtd: lerQtd, digitar: digitar, chave: chave,
     adicionar: adicionar, mudarQtd: mudarQtd, remover: remover, anotar: anotar, resumo: resumo, qtdTexto: qtdTexto, txt: txt,
     codigo14: codigo14, qtd4: qtd4, nomeArquivo: nomeArquivo, paraBanco: paraBanco, situacaoDrive: situacaoDrive };
 });
