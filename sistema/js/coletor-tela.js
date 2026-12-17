@@ -11,7 +11,8 @@
   var K = window.Coletor, P = window.Prateleira;
   var u = null, indice = null, carregando = null;
   var CHAVE = "veneza.coletas", CHAVE_CAT = "veneza.catalogo";
-  var estado = { vista: "inicio", atual: null, foco: null, aguardando: null, aviso: null, enviadas: null, pendentes: null, tipo: "balanco", modo: "soma" };
+  // origem = de onde veio o último bipe ("camera" ou "teclado": digitado/leitor Bluetooth), para saber para onde volta o cursor
+  var estado = { vista: "inicio", atual: null, foco: null, aguardando: null, aviso: null, enviadas: null, pendentes: null, tipo: "balanco", modo: "soma", origem: "camera" };
   var video = null, fluxo = null, rodando = false, detector = null, ultimo = {};
 
   function $(id) { return document.getElementById(id); }
@@ -73,7 +74,7 @@
     if (estado.vista === "bipando") el.innerHTML = telaBipando();
     else if (estado.vista === "fim") el.innerHTML = telaFim();
     else el.innerHTML = telaInicio();
-    if (estado.vista === "bipando" && estado.aguardando) { var i = $("col-qtd-nova"); if (i) i.focus(); }
+    if (estado.vista === "bipando" && estado.aguardando) { var i = $("col-qtd-nova"); if (i) { i.focus(); paraOTopo(); } }
   }
 
   function chips(nome, opcoes, atual) {
@@ -126,21 +127,22 @@
     var c = estado.atual, r = K.resumo(c);
     var html = '<div class="col-topo"><div><h2>' + esc(c.nome) + '</h2><p class="suave mini">' + esc(K.TIPOS[c.tipo]) + " · " + numeroBR(r.produtos) + " itens · " + q(r.unidades) +
       ' unidades</p></div><button type="button" class="botao primario" data-acao="terminar">Terminar</button></div>';
-    html += '<div class="prat-camera col-camera" id="col-camera"><video id="col-video" playsinline muted></video><div class="prat-mira"></div>' +
-      '<p class="col-camera-msg" id="col-camera-msg">Abrindo a câmera…</p></div>';
-    html += '<form class="col-digitar" id="col-form" autocomplete="off"><label class="campo"><span>Digitar o código (ou leitor Bluetooth)</span>' +
-      '<input type="text" id="col-codigo" inputmode="numeric" placeholder="Código de barras ou código do produto" /></label><button type="submit" class="botao">OK</button></form>';
+    // O produto da vez fica no topo (visível com o teclado aberto); a câmera e o código vêm depois
     if (estado.aguardando) {
       var a = estado.aguardando;
-      html += '<div class="col-atual"><b>' + esc(a.produto ? a.produto.descricao : "Fora do cadastro") + '</b><span class="suave mini">' + esc(a.lido) +
-        (a.produto && a.produto.preco != null ? " · " + u.brl(a.produto.preco) : "") + '</span><form class="col-digitar" id="col-form-qtd"><label class="campo"><span>Quantidade</span>' +
-        '<input type="text" id="col-qtd-nova" inputmode="decimal" placeholder="Ex.: 12" /></label><button type="submit" class="botao primario">Confirmar</button></form>' +
-        '<button type="button" class="botao fantasma" data-acao="cancelar-qtd">Cancelar</button></div>';
+      html += '<div class="col-atual' + (a.produto ? "" : " fora") + '"><b>' + esc(a.produto ? a.produto.descricao : "Fora do cadastro") + '</b><span class="suave mini">' + esc(a.lido) +
+        (a.produto && a.produto.preco != null ? " · " + u.brl(a.produto.preco) : "") + '</span><form class="col-digitar" id="col-form-qtd" autocomplete="off"><label class="campo"><span>Quantidade</span>' +
+        '<input type="text" id="col-qtd-nova" inputmode="decimal" enterkeyhint="done" placeholder="Ex.: 12" /></label><button type="submit" class="botao primario">OK</button></form>' +
+        '<button type="button" class="botao fantasma pequeno" data-acao="cancelar-qtd">Cancelar este bipe</button></div>';
     } else if (estado.foco) {
       var it = c.itens.filter(function (x) { return K.chave(x) === estado.foco; })[0];
       if (it) html += cartaoItem(it);
     }
     if (estado.aviso) html += '<div class="resultado aviso"><p class="mini">' + esc(estado.aviso) + "</p></div>";
+    html += '<div class="prat-camera col-camera" id="col-camera"><video id="col-video" playsinline muted></video><div class="prat-mira"></div>' +
+      '<p class="col-camera-msg" id="col-camera-msg">Abrindo a câmera…</p></div>';
+    html += '<form class="col-digitar" id="col-form" autocomplete="off"><label class="campo"><span>Digitar o código (ou leitor Bluetooth)</span>' +
+      '<input type="text" id="col-codigo" inputmode="numeric" enterkeyhint="go" placeholder="Código de barras ou código do produto" /></label><button type="submit" class="botao">OK</button></form>';
     if (c.itens.length) {
       html += '<ul class="produtos-lista col-lista">' + c.itens.map(function (it) {
         var k = K.chave(it);
@@ -159,14 +161,15 @@
     if (p && p.estoque != null) info.push("estoque no sistema: " + q(p.estoque));
     var html = '<div class="col-atual' + (it.codigo == null ? " fora" : "") + '"><b>' + esc(it.codigo == null ? "Código fora do cadastro" : it.descricao) + '</b><span class="suave mini">' + esc(info.join(" · ")) + "</span>" +
       '<div class="col-linha"><span class="suave mini">Quantidade</span><div class="col-qtd"><button type="button" class="botao" data-menos="' + esc(k) + '" aria-label="Menos 1">−</button>' +
-      '<input type="text" inputmode="decimal" value="' + q(it.qtd) + '" data-qtd="' + esc(k) + '" aria-label="Quantidade" /><button type="button" class="botao" data-mais="' + esc(k) + '" aria-label="Mais 1">+</button></div></div>';
+      '<form class="col-form-edit" data-chave="' + esc(k) + '" autocomplete="off"><input type="text" inputmode="decimal" enterkeyhint="done" value="' + q(it.qtd) + '" data-qtd="' + esc(k) + '" aria-label="Quantidade" /></form>' +
+      '<button type="button" class="botao" data-mais="' + esc(k) + '" aria-label="Mais 1">+</button></div></div>';
     if (it.codigo == null) {
       html += '<p class="suave mini">Tire uma foto do produto para lançar no Diamante depois. Fica em "Fora do cadastro" até você marcar que lançou.</p>' +
         (it.foto ? '<img class="col-foto-grande" src="' + it.foto + '" alt="Foto do produto" />' : "") +
         '<div class="acoes"><label class="botao' + (it.foto ? "" : " primario") + '" for="col-foto-arq" role="button" tabindex="0">' + (it.foto ? "Tirar outra foto" : "Tirar foto do produto") + "</label>" +
         '<input type="file" id="col-foto-arq" accept="image/*" capture="environment" hidden data-chave="' + esc(k) + '" /></div>';
     }
-    return html + '<div class="acoes"><button type="button" class="botao fantasma" data-tirar="' + esc(k) + '">Tirar da lista</button></div></div>';
+    return html + '<div class="acoes col-acoes-item"><button type="button" class="botao fantasma pequeno" data-tirar="' + esc(k) + '">Tirar da lista</button></div></div>';
   }
 
   function telaFim() {
@@ -211,14 +214,19 @@
     if (fluxo) { fluxo.getTracks().forEach(function (t) { t.stop(); }); fluxo = null; }
     video = null;
   }
+  function digitandoQtd() {
+    var a = document.activeElement;
+    return !!(a && (a.id === "col-qtd-nova" || (a.dataset && a.dataset.qtd)));
+  }
   function laco() {
     if (!rodando || !video) return;
+    if (digitandoQtd()) { setTimeout(laco, 250); return; }
     detector.detect(video).then(function (achados) {
       (achados || []).slice(0, 1).forEach(function (b) {
         var agora = Date.now();
         if (ultimo[b.rawValue] && agora - ultimo[b.rawValue] < 2500) return;
         ultimo[b.rawValue] = agora;
-        bipou(b.rawValue);
+        bipou(b.rawValue, "camera");
       });
     }, function () { /* quadro ruim */ }).then(function () { if (rodando) setTimeout(laco, 250); });
   }
@@ -232,8 +240,23 @@
   }
 
   // ---------------------------------------------------------------- bipar
-  function bipou(lido) {
+  // Volta a tela para o começo da coleta (o produto da vez fica logo abaixo do nome)
+  function paraOTopo() {
+    var t = document.querySelector("#coletor-conteudo .col-topo");
+    if (!t) return;
+    var y = t.getBoundingClientRect().top + window.pageYOffset - 70;
+    if (Math.abs(window.pageYOffset - y) > 4) window.scrollTo(0, Math.max(0, y));
+  }
+  // Depois de confirmar uma quantidade: pelo teclado/leitor, o cursor volta para o código; pela câmera, fecha o teclado
+  function proximoBipe() {
+    if (estado.origem === "teclado") { var c = $("col-codigo"); if (c) c.focus(); }
+    else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    paraOTopo();
+  }
+
+  function bipou(lido, origem) {
     if (estado.vista !== "bipando" || estado.aguardando) return;
+    estado.origem = origem === "teclado" ? "teclado" : "camera";
     var d = K.soDigitos(lido);
     if (!d) return;
     var prod = indice ? K.achar(indice, d) : null;
@@ -243,6 +266,7 @@
     var r = K.adicionar(estado.atual, d, prod, 1);
     estado.atual = r.coleta; estado.foco = K.chave(r.item);
     salvarAtual(); redesenharBipando();
+    if (estado.origem === "camera") paraOTopo();
   }
 
   function confirmarQtd() {
@@ -250,7 +274,15 @@
     if (n == null) { u.mostrarErro(new Error("Digite a quantidade (ex.: 12 ou 1,5).")); return; }
     var a = estado.aguardando, r = K.adicionar(estado.atual, a.lido, a.produto, n);
     estado.atual = r.coleta; estado.foco = K.chave(r.item); estado.aguardando = null;
-    salvarAtual(); redesenharBipando();
+    salvarAtual(); redesenharBipando(); proximoBipe();
+  }
+
+  // Quantidade mudada no cartão do produto (OK do teclado ou ao sair do campo)
+  function aplicarQtd(campo, depois) {
+    var n = K.lerQtd(campo.value);
+    if (n == null) { u.mostrarErro(new Error("Quantidade inválida.")); redesenharBipando(); return; }
+    estado.atual = K.mudarQtd(estado.atual, campo.dataset.qtd, n); salvarAtual(); redesenharBipando();
+    if (depois) proximoBipe();
   }
 
   // Foto do produto fora do cadastro: até 800 px, JPEG, ~60 KB
@@ -371,7 +403,7 @@
     }
     if (d.acao === "terminar") { salvarAtual(); ir("fim"); return; }
     if (d.acao === "continuar") { ir("bipando"); return; }
-    if (d.acao === "cancelar-qtd") { estado.aguardando = null; redesenharBipando(); return; }
+    if (d.acao === "cancelar-qtd") { estado.aguardando = null; redesenharBipando(); proximoBipe(); return; }
     if (d.acao === "baixar") { baixar(K.nomeArquivo(estado.atual), K.txt(estado.atual)); return; }
     if (d.acao === "enviar") { enviar(b, false); return; }
     if (d.acao === "enviar-drive") { enviar(b, true); return; }
@@ -380,7 +412,7 @@
       gravarLocal(lerLocal().filter(function (x) { return x.id !== estado.atual.id; }));
       estado.atual = null; ir("inicio"); carregarListas(); return;
     }
-    if (d.foco) { estado.foco = d.foco; estado.aguardando = null; redesenharBipando(); return; }
+    if (d.foco) { estado.foco = d.foco; estado.aguardando = null; redesenharBipando(); paraOTopo(); return; }
     if (d.menos || d.mais) {
       var k = d.menos || d.mais, it = estado.atual.itens.filter(function (x) { return K.chave(x) === k; })[0];
       if (!it) return;
@@ -428,22 +460,38 @@
       u = utilidades;
       var el = $("coletor-conteudo");
       el.addEventListener("click", aoClicar);
+      // Digitando a quantidade: a câmera recolhe para o produto e o campo caberem acima do teclado
+      el.addEventListener("focusin", function (ev) {
+        var t = ev.target;
+        // e no código também, quando os bipes estão vindo do teclado/leitor (sem usar a câmera)
+        if (t.id === "col-qtd-nova" || (t.dataset && t.dataset.qtd) || (t.id === "col-codigo" && estado.origem === "teclado")) {
+          el.classList.add("col-digitando"); paraOTopo();
+        }
+      });
+      el.addEventListener("focusout", function () {
+        setTimeout(function () {
+          var a = document.activeElement;
+          if (!digitandoQtd() && !(a && a.id === "col-codigo" && estado.origem === "teclado")) el.classList.remove("col-digitando");
+        }, 50);
+      });
       el.addEventListener("keydown", function (ev) {
+        // OK/Enter do teclado no campo de quantidade do cartão: grava e já volta para o próximo bipe
+        if (ev.key === "Enter" && ev.target.dataset && ev.target.dataset.qtd) { ev.preventDefault(); aplicarQtd(ev.target, true); return; }
         var r = ev.target.closest && ev.target.closest("[data-abrir], [data-foco], label[for='col-foto-arq']");
         if (r && (ev.key === "Enter" || ev.key === " ") && ev.target === r) { ev.preventDefault(); r.click(); }
       });
       el.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        if (ev.target.id === "col-form") { var i = $("col-codigo"), v = i.value; i.value = ""; bipou(v); var j = $("col-codigo"); if (j) j.focus(); }
+        if (ev.target.id === "col-form") {
+          var i = $("col-codigo"), v = i.value; i.value = ""; bipou(v, "teclado");
+          if (!estado.aguardando) { var j = $("col-codigo"); if (j) j.focus(); }
+        }
         if (ev.target.id === "col-form-qtd") confirmarQtd();
+        if (ev.target.classList.contains("col-form-edit")) { var campo = ev.target.querySelector("[data-qtd]"); if (campo) aplicarQtd(campo, true); }
       });
       el.addEventListener("change", function (ev) {
         var t = ev.target;
-        if (t.dataset.qtd) {
-          var n = K.lerQtd(t.value);
-          if (n == null) { u.mostrarErro(new Error("Quantidade inválida.")); redesenharBipando(); return; }
-          estado.atual = K.mudarQtd(estado.atual, t.dataset.qtd, n); salvarAtual(); redesenharBipando(); return;
-        }
+        if (t.dataset.qtd) { aplicarQtd(t, false); return; }
         if (t.id === "col-foto-arq" && t.files && t.files[0]) {
           var k = t.dataset.chave;
           reduzirFoto(t.files[0]).then(function (dados) {

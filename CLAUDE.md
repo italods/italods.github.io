@@ -359,6 +359,10 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   "Enviar e salvar no Drive" grava a coleta com `arquivo_nome`/`arquivo_texto` prontos e `drive_pedido`; o `coletor.gs` leva
   para a pasta "Coletor Veneza" (o Google Drive para computador leva ao PC do retaguarda) e confirma (`drive_em`,
   `drive_arquivo`). Em "Enviadas": No Drive / Indo para o Drive… (olha de novo a cada 20 s) / "Mandar para o Drive".
+  **Tela de bipar** (dez/2026, pedido do Italo: "não ficar arrastando a tela"): o produto da vez (quantidade) fica no TOPO, antes
+  da câmera; enquanto digita a quantidade (ou bipa pelo teclado/leitor) a câmera recolhe (`.col-digitando`) e a câmera não lê;
+  o OK do teclado (`enterkeyhint="done"`) confirma, inclusive no cartão do item; depois o cursor volta para o código se o bipe veio
+  do teclado/leitor (`estado.origem`) ou fecha o teclado se veio da câmera.
 - **Inventário rotativo** (dez/2026, pedido do Italo): Gestão > Inventário monta a contagem ("Eu escolho os produtos" = busca/bipe e
   "Pôr na lista", bipe com 1 resultado entra sozinho; lugar do mapa com módulos, curva A,
   estoque negativo ou em uso sem contar há 30 dias; `inventario_sugerir`), manda para um funcionário com prazo e guarda o estoque

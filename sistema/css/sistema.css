@@ -1280,13 +1280,17 @@ details.ajustes[open] > summary { margin-bottom: 12px; }
 .col-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
 .col-topo h2 { margin: 0; font-size: 1.15rem; }
 .col-topo p { margin: 2px 0 0; }
-.col-camera { max-height: 34vh; aspect-ratio: 16 / 9; }
+.col-camera { max-height: 34vh; aspect-ratio: 16 / 9; margin-top: 12px; }
+.col-digitando .col-camera { display: none; }
+.col-form-edit { display: contents; }
+.col-acoes-item { margin-top: 4px; justify-content: flex-end; }
+.col-atual .botao.fantasma.pequeno { align-self: flex-end; }
 .col-camera-msg { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; color: var(--superficie); font-size: .85rem; padding: 0 12px; }
 .col-camera-msg[hidden] { display: none; }
 .col-digitar { display: flex; gap: 8px; align-items: flex-end; }
 .col-digitar .campo { flex: 1; margin-bottom: 0; }
 .col-digitar .botao { min-height: 48px; }
-.col-atual { background: var(--primaria-fraca); color: var(--primaria-fraca-texto); border-radius: var(--raio-md, 14px); padding: 12px; margin: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+.col-atual { background: var(--primaria-fraca); color: var(--primaria-fraca-texto); border-radius: var(--raio-md, 14px); padding: 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 4px; }
 .col-atual.fora { background: var(--aviso-fundo); color: var(--aviso-texto); }
 .col-atual b { font-size: 1rem; color: var(--texto); }
 .col-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
