@@ -346,6 +346,8 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   `lucro_centavos` null, fora da margem. Produto vendido em duas unidades (UN e KG) vem em duas linhas: soma numa só.
   Tela #vendas (Gestão): Vendido, Lucro bruto, Curva A, Parados + listas Mais vendidos, Mais lucro, Margem baixa (<10%),
   Sem custo e Parados (`vendas_parados`, pelo estoque do último cadastro de produtos).
+  **Outubro/2026 foi o mês da implantação do Diamante** (informação do Italo): as vendas de out/2026 estão incompletas
+  (R$ 89 mil × R$ 192 mil em nov). Não usar outubro como mês normal em comparações, médias ou "sem venda há N meses".
 - **Lista de compras** (dez/2026): #compras em Gestão, sem tabela nova (vendas_mensais + produtos). Vai acabar = tem estoque e não
   dá para a cobertura; Acabou = vendeu no mês e estoque ≤ 0; Estoque negativo = nota não lançada no Diamante. Compra arredonda para
   cima (KG de 0,5 em 0,5); custo = (venda − lucro)/quantidade do mês. Tudo estimativa, dita na tela.
