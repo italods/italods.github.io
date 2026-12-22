@@ -134,3 +134,26 @@ test("contagem terminada, adiar/ocultar e esconder valores", () => {
   assert.equal(P.ocultarValores("R$ 1.234 mil · custo estimado R$ 12.345,67."), "R$ ••• · custo estimado R$ •••.");
   assert.equal(P.ocultarValores("3 caixas"), "3 caixas");
 });
+
+test("pendências do caixa: uma por ocorrência, ignorar some daqui e do Início", () => {
+  const drive = [
+    { arquivo_id: "arq1", arquivo_nome: "13 01 2027-Caixa1.pdf", caixa: "caixa1", data: "2027-01-13", situacao: "conferir", mensagem: "Somas não batem." },
+    { arquivo_id: "arq2", arquivo_nome: "x.pdf", caixa: "caixa2", data: "2026-12-01", situacao: "sem_fechamento", mensagem: "" },   // velho: fora
+    { arquivo_id: "arq3", arquivo_nome: "y.pdf", caixa: "caixa2", data: "2027-01-14", situacao: "gravado" }
+  ];
+  let r = P.pendenciasDoCaixa({ hoje: HOJE, caixas: CAIXAS, conferencias: confs, drive });
+  assert.deepEqual(r.map((x) => x.chave), ["a:caixa1:20270114", "drive:arq1"]);   // o sem cupom de 13/01 está no Drive para conferir
+  r = P.pendenciasDoCaixa({ hoje: HOJE, caixas: CAIXAS, conferencias: confs, drive: [] });
+  assert.deepEqual(r.map((x) => x.tipo), ["aberto", "sem_cupom"]);
+  const texto = P.gravarIgnoradas({}, "a:caixa1:20270114", HOJE);
+  const ign = P.lerIgnoradas(P.gravarIgnoradas(P.lerIgnoradas(texto), "c:caixa1:20270113", HOJE));
+  assert.deepEqual(P.pendenciasDoCaixa({ hoje: HOJE, caixas: CAIXAS, conferencias: confs, drive: [], ignoradas: ign }), []);
+  const at = P.atencao({ hoje: HOJE, caixas: CAIXAS, conferencias: confs, ignoradas: ign });
+  assert.ok(!at.some((x) => /ficou aberto|sem o cupom/.test(x.titulo)));
+  assert.ok(at.some((x) => /aberto desde/.test(x.titulo)), "o caixa aberto hoje continua");
+  // velhas (mais de 60 dias) saem da lista guardada; nunca passa de 500 caracteres
+  assert.equal(P.gravarIgnoradas({ "a:caixa1:20261001": true }, null, HOJE), "");
+  const muitas = {};
+  for (let i = 0; i < 60; i++) muitas["c:caixa1:202701" + String(i % 28 + 1).padStart(2, "0") + i] = true;
+  assert.ok(P.gravarIgnoradas(P.lerIgnoradas(Object.keys(muitas).join(",")), "a:caixa2:20270115", HOJE).length <= 500);
+});

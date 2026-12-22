@@ -202,6 +202,7 @@
     </div>
 
     <main class="conteudo">
+      <div id="pendencias-modulo" class="pend-modulo" hidden></div>
 
       <!-- ========================= VISÃO GERAL ========================= -->
       <section id="aba-visao" class="aba" hidden>
@@ -237,6 +238,20 @@
           <div class="acoes">
             <button type="button" class="botao fantasma" id="inicio-conferir">Conferir cartões e PIX deste dia ›</button>
             <button type="button" class="botao fantasma" id="inicio-resumo">Resumo do dia no WhatsApp</button>
+          </div>
+          <div class="bloco" id="caixa-pendencias">
+            <div class="pend-topo">
+              <h2>Pendências do caixa <span class="nav-badge" id="caixa-pend-n" hidden></span></h2>
+              <button type="button" class="botao pequeno" id="drive-buscar">Buscar cupons no Drive agora</button>
+            </div>
+            <p class="suave mini" id="drive-ultima"></p>
+            <div id="caixa-pend-lista"><p class="vazio">Carregando…</p></div>
+            <details class="drive-detalhes">
+              <summary>Cupons lidos do Google Drive</summary>
+              <p class="suave mini">Toda noite, das 19h à meia-noite, os PDFs novos da pasta do Drive chegam sozinhos e cada cupom é gravado
+                no seu fechamento quando as somas batem. "Buscar cupons no Drive agora" faz isso na hora (leva até 5 minutos).</p>
+              <div id="drive-lista"></div>
+            </details>
           </div>
         </div>
 
@@ -703,14 +718,8 @@
         </div>
         <div class="bloco">
           <h2>Cupons pelo Google Drive</h2>
-          <p class="suave mini">Toda noite, das 19h à meia-noite, os PDFs novos da pasta da conferência no Drive chegam sozinhos
-            e cada cupom é gravado no seu fechamento. Só grava sozinho quando as somas do cupom batem; o resto fica aqui para você
-            conferir. Para não esperar a noite, toque em "Buscar no Drive agora" (leva até 5 minutos).</p>
-          <div class="acoes">
-            <button type="button" class="botao" id="drive-buscar">Buscar no Drive agora</button>
-          </div>
-          <p class="suave mini" id="drive-ultima"></p>
-          <div id="drive-lista"></div>
+          <p class="suave mini">A busca dos cupons no Drive e os que precisam de você agora ficam em
+            <a href="#caixa">Caixa</a> &gt; "Pendências do caixa".</p>
         </div>
         <div class="bloco">
           <h2>Já importado</h2>
@@ -1403,6 +1412,7 @@
   <script src="js/rh-gestao.js"></script>
   <script src="js/painel.js"></script>
   <script src="js/visao.js"></script>
+  <script src="js/pendencias-tela.js"></script>
   <script src="js/foto-cupom.js"></script>
   <script src="js/avisos-tela.js"></script>
   <script src="js/vendas-tela.js"></script>

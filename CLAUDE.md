@@ -86,6 +86,8 @@ sistema/
   js/rh-gestao.js   ← área "RH": Banco de horas (#rh-banco), Férias (#rh-ferias), Custos (#rh-custos), Saúde (#rh-saude)
   js/painel.js      ← Visão geral (puras + testes): indicadores, "O que precisa de atenção", diferença por dia
   js/visao.js       ← tela "Visão geral" (#visao, a primeira depois do login)
+  js/pendencias-tela.js ← Caixa > "Pendências do caixa" (uma por ocorrência, Ignorar, busca do Drive) e a faixa
+                      "N pendências neste módulo" no alto dos outros módulos (itens do Início que levam para lá)
   js/importar.js    ← "Enviar arquivo" (escolha do tipo, prévias do CSV da Cielo, do extrato do BB e dos produtos),
                       "Configurações" (CNPJ da loja, máquinas, trocas) e a busca de produtos
   js/avisos.js      ← lembrete da noite (puras + testes): caixa sem fechamento, fechamento sem cupom, Cielo/extrato
@@ -196,7 +198,11 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   (`cupom_normalizar`) aceita só os campos conhecidos e **abrevia o nome** dos clientes dos
   recebimentos ("MARIA A."). O terminal do cupom escolhe o caixa (`CAIXAS[].terminal` no config.js).
   **Devolução** (dez/2026): linha "DEVOLUÇÃO" do resumo do caixa vai em `cupom.devolucao` (centavos) e sai do esperado
-  (dinheiro devolvido ao cliente; o Diamante põe em TOTAL SAIDAS e tira do total líquido).
+  (dinheiro devolvido ao cliente; o Diamante põe em TOTAL SAIDAS e tira do total líquido). Quando o total líquido do cupom NÃO
+  desconta a devolução (troca, carteira), ela não foi em dinheiro: `devolucao` = 0 e `devolucao_fora` guarda o valor.
+  Outras linhas do resumo (dez/2026): **CANCELAMENTONF** (nota cancelada: está na venda bruta e não nas formas; a venda bruta fica
+  sem ela, `cancelamento_nf`), **SUPRIMENTO** (entra no total líquido; o esperado continua com os suprimentos lançados no sistema)
+  e a forma **BOLETO** (soma na carteira).
   Nunca colocar cupons, CSVs ou extratos reais no repositório: amostras ficam em `privado/`.
   **Foto do cupom** (nov/2026): "Fotografar o cupom" no fechamento (câmera de trás) e fotos em Importar >
   Cupons. Lida no aparelho (Tesseract.js, a foto nunca é enviada); `Diamante.textoDeFoto` corrige erros de
@@ -246,6 +252,12 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   sem recebimentos de fiado); "Nota por nota" mostra cada nota de débito/crédito/PIX sem venda na Cielo (e vendas sem nota) com a
   explicação (outra forma, outro caixa, duas passadas, não aprovada, PIX na chave, recebimento do cupom, notas pagas juntas) e o PIX
   Externo × PIX de clientes no BB; cupom × notas que não batem viram aviso. Sem a tabela (notas.sql não rodado), `listarNotas` = [].
+- **Pendências nos módulos** (dez/2026, pedido do Italo): Caixa (início) tem "Pendências do caixa": caixa que ficou aberto, fechamento
+  sem cupom e cupom do Drive que não entrou sozinho, um por ocorrência (`Painel.pendenciasDoCaixa`, 45 dias), com "Buscar cupons no
+  Drive agora" (saiu de Configurações). "Ignorar" (dia que não dá mais para ajustar) não apaga nada: guarda a chave curta
+  ("a:caixa1:20261218" aberto, "c:..." sem cupom) em `configuracoes.pendencias_ignoradas` (`Painel.gravarIgnoradas`, some depois de
+  60 dias) e some também do Início; cupom do Drive usa o "Ignorar" da função. Nos outros módulos, faixa "N pendências neste módulo"
+  (#pendencias-modulo) com os itens do Início cujo link é daquele módulo (`Visao.itens`).
 - **Investigar diferença**: toque num valor com diferença no Conferir.
   Só sugere (não muda nada sozinho) e, sem explicação, diz que não achou. No PIX Delivery, o Italo
   marca cada PIX de cliente que sobrou como de um caixa ou "Não é venda" (`banco_lancamentos.caixa`

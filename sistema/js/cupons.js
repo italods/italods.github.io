@@ -195,8 +195,8 @@
         (x.mensagem ? '<p class="mini">' + esc(x.mensagem) + "</p>" : "") +
         (acoes ? '<div class="acoes">' + acoes + "</div>" : "") + "</li>";
     }
-    el.innerHTML = (precisa.length ? '<h3 class="sub">Precisam de você</h3><ul class="lista-cupons">' + precisa.map(item).join("") + "</ul>" : "") +
-      (resto.length ? '<h3 class="sub">Últimos do Drive</h3><ul class="lista-cupons">' + resto.map(item).join("") + "</ul>" : "");
+    // os que precisam de você aparecem em "Pendências do caixa" (pendencias-tela.js); aqui só os últimos que deram certo
+    el.innerHTML = resto.length ? '<ul class="lista-cupons">' + resto.map(item).join("") + "</ul>" : '<p class="vazio">Nenhum cupom lido ainda.</p>';
   }
 
   function carregarDrive() {
@@ -204,6 +204,7 @@
       driveLista = r[0] || [];
       desenharUltima(r[1]);
       desenharDrive();
+      if (window.PendenciasTela) window.PendenciasTela.atualizar();
     }, function () {
       // tabela ainda não criada (cupons-drive.sql) ou sem internet: a parte do Drive só fica vazia
       $("drive-ultima").textContent = "";
@@ -224,7 +225,7 @@
     function terminar(texto) {
       driveOcupado = false;
       u.ocupado(botao, false);
-      botao.textContent = "Buscar no Drive agora";
+      botao.textContent = "Buscar cupons no Drive agora";
       if (texto) u.toast(texto);
       return carregarDrive();
     }
@@ -300,5 +301,5 @@
     });
   }
 
-  window.CuponsDiamante = { iniciar: iniciar, mostrar: mostrar };
+  window.CuponsDiamante = { iniciar: iniciar, mostrar: mostrar, caixasParaDrive: function () { return caixasParaDrive(); } };
 })();

@@ -275,13 +275,17 @@
     var mudou = abaAtual !== aba;
     abaAtual = aba;
     if (!mudou) return;
+    window.PendenciasTela.faixa(modulo, aba);
     if (aba !== "coletor") window.ColetorTela.sair();
     window.scrollTo(0, 0);
     if (modulo === "visao") { window.Visao.mostrar(); return; }
     if (modulo === "escuta") { window.EscutaAdmin.mostrar(aba); return; }
     if (modulo === "cartoes") { window.Cartoes.mostrar(aba); return; }
     if (modulo === "rh") { window.RHAdmin.mostrar(aba); return; }
-    if (aba === "caixa") { if (conf.vista === "form") atualizarContexto(); else carregarInicio(); }
+    if (aba === "caixa") {
+      if (conf.vista === "form") atualizarContexto(); else carregarInicio();
+      window.CuponsDiamante.mostrar();   // última busca do Drive e "Pendências do caixa"
+    }
     if (aba === "conferir") window.Conferir.mostrar();
     if (aba === "historico") buscarHistorico();
     if (aba === "movimentos") listarMovimentosDoDia();
@@ -773,6 +777,7 @@
     $("inicio-titulo").textContent = (data === hojeISO() ? "Hoje" : diaDaSemana(data)) + ", " + C.dataBR(data);
     desenharRascunhoInicio();
     if (!db) return;
+    if (window.PendenciasTela) window.PendenciasTela.atualizar();
     var pedido = ++inicio.pedido;
     var de = window.Feriados.somarDias(data, -10);
     db.listarConferencias({ de: de, ate: data }).then(function (todas) {
@@ -2044,6 +2049,8 @@
     var painelEscuta = window.EscutaBanco.criarPainel(db.cliente, DEMO);
     window.Visao.iniciar({ db: db, escapar: escapar, hojeISO: hojeISO, dataBR: C.dataBR, caixas: CAIXAS, mostrarErro: mostrarErro, toast: toast,
       escuta: painelEscuta });
+    window.PendenciasTela.iniciar({ db: db, escapar: escapar, hojeISO: hojeISO, caixas: CAIXAS, mostrarErro: mostrarErro, toast: toast,
+      ocupado: ocupado }, moduloDaAba);
     window.EscutaAdmin.iniciar({
       banco: painelEscuta, db: db,
       demo: DEMO,

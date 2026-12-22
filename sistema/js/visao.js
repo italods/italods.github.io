@@ -8,7 +8,7 @@
   var u = null;
   var pedido = 0;
   var itensAtencao = [];
-  var ultimo = null, porChave = {}, menuAberto = null;
+  var ultimo = null, porChave = {}, menuAberto = null, mostrados = null, ouvintes = [];
   var CH_ADIADOS = "veneza.inicio.adiados", CH_OCULTAR = "veneza.inicio.ocultar";
   function lerLocal(k, padrao) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? padrao : v; } catch (e) { return padrao; } }
   function gravarLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço: segue */ } }
@@ -56,10 +56,13 @@
       , seguro(carregarVendas(hoje), null)
       , seguro(u.db.inventarios ? u.db.inventarios() : Promise.reject(), [])
       , seguro(u.db.acessosFuncionarios ? u.db.acessosFuncionarios() : Promise.reject(), [])
+      , seguro(u.db.listarCuponsDrive(), [])
+      , seguro(u.db.obterConfiguracao("pendencias_ignoradas"), "")
     ]).then(function (r) {
       if (meu !== pedido) return;
       desenhar(hoje, { confs: r[0] || [], cielo: r[1], banco: r[2], maquinas: r[3] || [], trocas: r[4] || [],
-        escuta: r[5], vendas: r[7], inventarios: r[8] || [], acessos: r[9] || [], rh: r[6] ? (function () {
+        escuta: r[5], vendas: r[7], inventarios: r[8] || [], acessos: r[9] || [], ignoradas: P.lerIgnoradas(r[11]),
+        driveConferir: (r[10] || []).filter(function (x) { return x.situacao === "conferir" || x.situacao === "erro"; }).length, rh: r[6] ? (function () {
           var o = {}, todas = rhNomes.concat(rhNovas);
           todas.forEach(function (n, i) { o[n] = r[6][i] || []; });
           o.ref = r[6][todas.length]; o.encargos = r[6][todas.length + 1];
@@ -129,7 +132,8 @@
       });
     }
     var escutaNovas = d.escuta ? +d.escuta.novo || 0 : null;
-    var base = { hoje: hoje, caixas: u.caixas, conferencias: d.confs, escutaNovas: escutaNovas, equipe: equipe };
+    var base = { hoje: hoje, caixas: u.caixas, conferencias: d.confs, escutaNovas: escutaNovas, equipe: equipe, ignoradas: d.ignoradas,
+      driveConferir: d.driveConferir };
     var ind = P.indicadores(base);
     itensAtencao = P.atencao(Object.assign({}, base, { cielo: contarPorDia(d.cielo), banco: contarPorDia(d.banco), quadros: quadros, holerites: holerites,
       rhAvisos: rhAvisos }));
@@ -158,6 +162,7 @@
     porChave = {};
     todos.forEach(function (x) { porChave[P.chaveDe(x)] = x; });
     var tarefas = P.tarefas(filtro.mostrar);
+    mostrados = filtro.mostrar;
     var feitos = P.feitosHoje(d.confs, u.caixas, hoje);
     var vend = P.vendidoNoDia(d.confs, hoje), v = d.vendas;
 
@@ -205,6 +210,7 @@
     marcar("caixa", itensAtencao.filter(function (x) { return /#(caixa|historico|importar|conferir)/.test(x.link) && x.nivel !== "info"; }).length);
     marcar("escuta", escutaNovas || 0);
     marcar("rh", (equipe ? equipe.faltas.length : 0) + rhAvisos.filter(function (x) { return x.nivel !== "info"; }).length);
+    ouvintes.forEach(function (fn) { try { fn(); } catch (e) { /* segue */ } });
   }
 
   function marcar(modulo, n) {
@@ -312,5 +318,7 @@
     });
   }
 
-  window.Visao = { iniciar: iniciar, mostrar: carregar };
+  // Itens do "O que fazer" (sem os deixados para depois): a faixa de pendências de cada módulo usa (pendencias-tela.js)
+  window.Visao = { iniciar: iniciar, mostrar: carregar, itens: function () { return mostrados; },
+    aoCarregar: function (fn) { ouvintes.push(fn); } };
 })();

@@ -57,7 +57,9 @@
    *       escutaNovas, equipe (RH.equipeDoDia), holerites: { rotulo, faltando: [nomes] }, rhAvisos (RHFolha.avisos) }
    */
   function atencao(p) {
-    var r = [], hoje = p.hoje, caixas = p.caixas || [], confs = p.conferencias || [];
+    var r = [], hoje = p.hoje, caixas = p.caixas || [], ign = p.ignoradas || {};
+    // pendências que o Italo mandou ignorar (dia que não tem mais como ajustar) não aparecem
+    var confs = p.conferencias || [];
     var brl = C.formatarBRL;
     // caixas abertos hoje
     caixas.forEach(function (cx) {
@@ -73,19 +75,24 @@
     Object.keys(diasConf).sort().reverse().forEach(function (t) {
       caixas.forEach(function (cx) {
         var s = C.situacaoDoCaixa(confs, cx.id, t);
-        if (s.estado === "aberto") {
-          r.push({ nivel: "aviso", icone: "relogio", titulo: (cx.curto || cx.id) + " ficou aberto em " + diaMes(t),
+        if (s.estado === "aberto" && !ign[chaveIgnorar("a", cx.id, t)]) {
+          r.push({ nivel: "aviso", icone: "relogio", chave: chaveIgnorar("a", cx.id, t), titulo: (cx.curto || cx.id) + " ficou aberto em " + diaMes(t),
             detalhe: "Tem abertura às " + C.horaCurta(s.ultima.hora) + " e nenhum fechamento depois.", link: "#historico" });
         }
       });
     });
     // fechamentos esperando o cupom
-    var pend = confs.filter(function (c) { return C.ehPendente(c); })
+    var pend = confs.filter(function (c) { return C.ehPendente(c) && !ign[chaveIgnorar("c", c.caixa, c.data)]; })
       .sort(function (a, b) { return (b.data + b.hora).localeCompare(a.data + a.hora); });
     if (pend.length) {
       r.push({ nivel: "aviso", icone: "caixa", titulo: pend.length + (pend.length === 1 ? " fechamento sem o cupom do Diamante" : " fechamentos sem o cupom do Diamante"),
         detalhe: lista(pend.map(function (c) { return nomeCaixa(caixas, c.caixa) + " · " + diaMes(c.data); })) + ". Importe o PDF para ver a diferença.",
         link: "#importar" });
+    }
+    // cupons do Google Drive que não entraram sozinhos
+    if (p.driveConferir > 0) {
+      r.push({ nivel: "aviso", icone: "caixa", titulo: p.driveConferir + (p.driveConferir === 1 ? " cupom do Drive não entrou sozinho" : " cupons do Drive não entraram sozinhos"),
+        detalhe: "Veja em Caixa > Pendências do caixa: gravar assim mesmo ou ignorar.", link: "#caixa" });
     }
     // diferenças do dinheiro nos últimos 3 dias
     confs.filter(function (c) {
@@ -137,6 +144,67 @@
     (p.rhAvisos || []).forEach(function (x) { r.push(x); });
     return r.map(function (x, i) { x._i = i; return x; }).sort(function (a, b) { return ORDEM[a.nivel] - ORDEM[b.nivel] || a._i - b._i; })
       .map(function (x) { delete x._i; return x; });
+  }
+
+  /*
+   * Pendências que o Italo pode ignorar (dia que não tem mais como ajustar): chave curta "a:caixa1:20261218"
+   * (a = ficou aberto, c = fechamento sem cupom). Guardadas em configuracoes.pendencias_ignoradas (vale em todos os
+   * aparelhos; máx. 500 caracteres): as de mais de 60 dias saem sozinhas (já não aparecem na lista).
+   */
+  function chaveIgnorar(tipo, caixa, data) { return tipo + ":" + caixa + ":" + String(data || "").replace(/-/g, ""); }
+  function lerIgnoradas(texto) {
+    var o = {};
+    String(texto || "").split(",").forEach(function (k) { k = k.trim(); if (/^[a-z]:[a-z0-9_-]{1,20}:\d{8}$/i.test(k)) o[k] = true; });
+    return o;
+  }
+  function gravarIgnoradas(ign, nova, hoje) {
+    var limite = somarDias(hoje, -60).replace(/-/g, ""), lista = Object.keys(ign || {});
+    if (nova && lista.indexOf(nova) < 0) lista.push(nova);
+    lista = lista.filter(function (k) { return k.slice(-8) >= limite; }).sort(function (a, b) { return b.slice(-8).localeCompare(a.slice(-8)); });
+    var texto = "";
+    lista.forEach(function (k) { if ((texto + "," + k).length <= 500) texto = texto ? texto + "," + k : k; });
+    return texto;
+  }
+
+  /*
+   * Pendências do caixa, uma por ocorrência (tela Caixa): caixa que ficou aberto, fechamento sem cupom e cupom do
+   * Drive que não entrou sozinho. p = { hoje, caixas, conferencias, drive (cupons_drive), ignoradas }
+   * Devolve [{ chave, tipo, nivel, titulo, detalhe, data, caixa, arquivo? }], do mais novo para o mais velho.
+   */
+  function pendenciasDoCaixa(p) {
+    var r = [], hoje = p.hoje, caixas = p.caixas || [], confs = p.conferencias || [], ign = p.ignoradas || {};
+    var dias = {};
+    confs.forEach(function (c) { if (c.data < hoje) dias[c.data] = true; });
+    Object.keys(dias).forEach(function (t) {
+      caixas.forEach(function (cx) {
+        var s = C.situacaoDoCaixa(confs, cx.id, t), k = chaveIgnorar("a", cx.id, t);
+        if (s.estado === "aberto" && !ign[k]) r.push({ chave: k, tipo: "aberto", nivel: "aviso", data: t, caixa: cx.id,
+          titulo: (cx.curto || cx.id) + " ficou aberto em " + diaMes(t),
+          detalhe: "Abertura às " + C.horaCurta(s.ultima.hora) + " e nenhum fechamento depois. Se não dá mais para contar, ignore." });
+      });
+    });
+    var drivePorDia = {};
+    (p.drive || []).forEach(function (x) { if (x.caixa && x.data) drivePorDia[x.caixa + "|" + x.data] = x; });
+    confs.filter(function (c) { return C.ehPendente(c); }).forEach(function (c) {
+      var k = chaveIgnorar("c", c.caixa, c.data);
+      if (ign[k]) return;
+      var d = drivePorDia[c.caixa + "|" + c.data];
+      if (d && d.situacao === "conferir") return;   // o cupom está no Drive esperando você: aparece abaixo
+      r.push({ chave: k, tipo: "sem_cupom", nivel: "aviso", data: c.data, caixa: c.caixa,
+        titulo: nomeCaixa(caixas, c.caixa) + " de " + diaMes(c.data) + " sem o cupom do Diamante",
+        detalhe: "Fechado às " + C.horaCurta(c.hora) + (c.operador ? " · " + c.operador : "") +
+          ". Salve o PDF do cupom na pasta do Drive (ou envie em Enviar arquivo). Se o cupom não existe mais, ignore." });
+    });
+    (p.drive || []).forEach(function (x) {
+      if (["conferir", "erro", "sem_fechamento"].indexOf(x.situacao) < 0) return;
+      if (x.situacao === "sem_fechamento" && x.data && x.data < somarDias(hoje, -7)) return;   // velho: não incomoda
+      r.push({ chave: "drive:" + x.arquivo_id, tipo: "drive_" + x.situacao, nivel: x.situacao === "erro" ? "erro" : "aviso",
+        data: x.data || "", caixa: x.caixa || "", arquivo: x.arquivo_id,
+        titulo: (x.situacao === "sem_fechamento" ? "Cupom sem contagem de fechamento: " : x.situacao === "erro" ? "Não consegui ler: " : "Cupom para conferir: ") +
+          (x.caixa ? nomeCaixa(caixas, x.caixa) + " de " + diaMes(x.data) : x.arquivo_nome),
+        detalhe: x.mensagem || "" });
+    });
+    return r.sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
   }
 
   /* ---------- Início: números (vendido) e lista do que fazer ---------- */
@@ -235,5 +303,6 @@
 
   return { somarDias: somarDias, diasEntre: diasEntre, diferencasPorDia: diferencasPorDia, indicadores: indicadores, atencao: atencao,
     vendidoNoDia: vendidoNoDia, tarefas: tarefas, acaoDe: acaoDe, feitosHoje: feitosHoje, contagensTerminadas: contagensTerminadas,
+    chaveIgnorar: chaveIgnorar, lerIgnoradas: lerIgnoradas, gravarIgnoradas: gravarIgnoradas, pendenciasDoCaixa: pendenciasDoCaixa,
     chaveDe: chaveDe, filtrarAdiados: filtrarAdiados, limparAdiados: limparAdiados, ocultarValores: ocultarValores };
 });

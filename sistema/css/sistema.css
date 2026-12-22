@@ -1474,3 +1474,23 @@ body.janela-aberta { overflow: hidden; }
 #rh-ficha > .pessoa-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   margin: 0 -16px 8px; padding: 14px 16px 10px; background: var(--superficie); border-bottom: 1px solid var(--borda); }
 #rh-ficha > .pessoa-topo h2 { margin: 0; }
+
+/* ---------- Pendências dentro dos módulos (pendencias-tela.js) ---------- */
+.pend-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.pend-topo h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.pend-topo .nav-badge { position: static; margin-left: 0; }
+.pend-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.pend-item { padding: 12px 14px; border: 1px solid var(--borda); border-left-width: 4px; border-radius: var(--raio-md); background: var(--superficie); }
+.pend-item p { margin: 0 0 4px; }
+.pend-item .acoes { margin-top: 8px; }
+.nivel-borda-aviso { border-left-color: var(--aviso-texto); }
+.nivel-borda-erro { border-left-color: var(--falta); }
+.nivel-borda-info { border-left-color: var(--info-texto); }
+.drive-detalhes { margin-top: 14px; }
+.drive-detalhes summary { cursor: pointer; font-weight: 700; min-height: var(--toque); display: flex; align-items: center; }
+.pend-modulo { margin-bottom: 14px; }
+.pend-faixa { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--toque); padding: 10px 14px; border: 1px solid var(--borda);
+  border-radius: var(--raio-md); background: var(--aviso-fundo); color: var(--aviso-texto); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.pend-faixa .nav-badge { position: static; margin-left: 0; background: var(--superficie); }
+.pend-faixa-ver { margin-left: auto; text-decoration: underline; font-weight: 600; }
+.pend-modulo .tarefas { margin-top: 8px; }
