@@ -21,8 +21,10 @@
   FORMAS.forEach(function (f) { POR_CUPOM[f.cupom] = f.chave; });
   // Desde meados de nov/2026 o Diamante escreve "PIX EXTERNO" no lugar de "PIX DELIVERY" (é a mesma forma)
   POR_CUPOM["PIX EXTERNO"] = "pix_delivery";
+  // Boleto (dez/2026, cupom de 17/12): venda a prazo como a carteira; soma na carteira (o banco só conhece as 6 formas)
+  POR_CUPOM["BOLETO"] = "carteira";
   // PIX DELIVERY/EXTERNO antes de PIX, para o PIX não "engolir" o resto do nome
-  var RE_FORMA = "(DINHEIRO|CARTEIRA|CARTAO CREDITO|CARTAO DEBITO|PIX DELIVERY|PIX EXTERNO|PIX)";
+  var RE_FORMA = "(DINHEIRO|CARTEIRA|BOLETO|CARTAO CREDITO|CARTAO DEBITO|PIX DELIVERY|PIX EXTERNO|PIX)";
   var RE_VALOR = "(-?\\d{1,3}(?:\\.\\d{3})*,\\d{2})";
 
   // "1.234,56" -> 123456 ; "-1.500,00" -> -150000
@@ -83,7 +85,7 @@
     var reForma = new RegExp("^" + RE_FORMA + " " + RE_VALOR + " " + RE_VALOR + "$");
     var reReceb = new RegExp("^" + RE_FORMA + " " + RE_VALOR + " (\\d{1,8}) - (.+)$");
     var reSangria = new RegExp("^" + RE_FORMA + " " + RE_VALOR + "$");
-    var reResumo = new RegExp("^(VENDA BRUTA|FUNDO DE CAIXA|SANGRIA|RECEBIMENTO|DEVOLUCAO|DEVOLUCOES|TOTAL ENTRADAS|TOTAL SAIDAS|TOTAL CAIXA|TOTAL LIQUIDO|CANCELAMENTOS ITEM|DESCONTO|ACRESCIMOS)\\s*:?\\s*" + RE_VALOR + "$");
+    var reResumo = new RegExp("^(VENDA BRUTA|FUNDO DE CAIXA|SANGRIA|RECEBIMENTO|DEVOLUCAO|DEVOLUCOES|TOTAL ENTRADAS|TOTAL SAIDAS|TOTAL CAIXA|TOTAL LIQUIDO|CANCELAMENTOS ITEM|DESCONTO|ACRESCIMOS|SUPRIMENTOS?|CANCELAMENTO ?NF)\\s*:?\\s*" + RE_VALOR + "$");
     var totais = {};
     linhas.forEach(function (l) {
       if (/RESUMO DE FORMAS/.test(l)) { secao = "formas"; return; }
@@ -100,8 +102,8 @@
         return;
       }
       if ((m = reForma.exec(l)) && secao !== "receb") {
-        var ch = POR_CUPOM[m[1]];
-        c.formas[ch] = { vendas: centavos(m[2]), receb: centavos(m[3]) };
+        var ch = POR_CUPOM[m[1]], antes = achouForma[ch] ? c.formas[ch] : { vendas: 0, receb: 0 };
+        c.formas[ch] = { vendas: antes.vendas + centavos(m[2]), receb: antes.receb + centavos(m[3]) };
         achouForma[ch] = true;
         return;
       }
@@ -126,6 +128,18 @@
     // Devolução: dinheiro devolvido ao cliente, sai da gaveta (entra no "TOTAL SAIDAS" do Diamante)
     var dev = totais.DEVOLUCAO != null ? totais.DEVOLUCAO : totais.DEVOLUCOES;
     if (dev != null) c.devolucao = Math.abs(dev);
+    // Suprimento (reforço de troco) entra na gaveta e no total líquido do Diamante
+    var sup = totais.SUPRIMENTO != null ? totais.SUPRIMENTO : totais.SUPRIMENTOS;
+    if (sup != null) c.suprimento = Math.abs(sup);
+    // Nota cancelada: está na venda bruta, mas não nas formas (a venda bruta fica sem ela)
+    var cnf = totais["CANCELAMENTO NF"] != null ? totais["CANCELAMENTO NF"] : totais.CANCELAMENTONF;
+    if (cnf != null && Math.abs(cnf)) { c.cancelamento_nf = Math.abs(cnf); c.venda_bruta -= c.cancelamento_nf; }
+    // Devolução que não foi em dinheiro (ex.: troca ou na carteira): o Diamante não tira do total líquido
+    if (c.devolucao && totais["TOTAL LIQUIDO"] != null && liquidoCalculado(c) !== c.total_liquido &&
+        liquidoCalculado(c) + c.devolucao === c.total_liquido) {
+      c.devolucao_fora = c.devolucao;
+      c.devolucao = 0;
+    }
     if (!c.terminal) erros.push("Não encontrei o número do terminal.");
     if (!c.data) erros.push("Não encontrei a data do movimento.");
     var faltando = FORMAS.filter(function (f) { return !achouForma[f.chave]; }).map(function (f) { return f.nome; });
@@ -142,7 +156,7 @@
   // Dinheiro esperado na gaveta, pela fórmula do Diamante (sangrias e devoluções saem da gaveta)
   function liquidoCalculado(c) {
     var d = c.formas.dinheiro || {};
-    return (d.vendas || 0) + (d.receb || 0) + (c.fundo || 0) - (c.sangria || 0) - (c.devolucao || 0);
+    return (d.vendas || 0) + (d.receb || 0) + (c.fundo || 0) + (c.suprimento || 0) - (c.sangria || 0) - (c.devolucao || 0);
   }
 
   function brl(v) {
@@ -160,7 +174,7 @@
     }
     dif("Soma das vendas por forma × venda bruta", somaFormas(c, "vendas"), c.venda_bruta);
     dif("Soma dos recebimentos por forma × recebimento", somaFormas(c, "receb"), c.recebimento);
-    dif("Total líquido calculado (dinheiro vendas + recebimentos + fundo − sangrias − devoluções) × total líquido do cupom",
+    dif("Total líquido calculado (dinheiro vendas + recebimentos + fundo + suprimento − sangrias − devoluções) × total líquido do cupom",
       liquidoCalculado(c), c.total_liquido);
     if (c.sangrias && c.sangrias.length) {
       dif("Lista de sangrias × total de sangrias", c.sangrias.reduce(function (s, v) { return s + v; }, 0), c.sangria);
@@ -285,7 +299,7 @@
   var ROTULOS = ["FECHAMENTO DE TURNO", "RESUMO DE FORMAS PAGTO", "RESUMO DO CAIXA", "FORMA PAGTO VENDAS RECBTOS",
     "CARTAO CREDITO", "CARTAO DEBITO", "PIX DELIVERY", "PIX EXTERNO", "DINHEIRO", "CARTEIRA", "PIX",
     "VENDA BRUTA", "FUNDO DE CAIXA", "SANGRIA", "RECEBIMENTO", "DEVOLUCAO", "TOTAL ENTRADAS", "TOTAL SAIDAS", "TOTAL CAIXA",
-    "TOTAL LIQUIDO", "CANCELAMENTOS ITEM", "DESCONTO", "ACRESCIMOS"];
+    "TOTAL LIQUIDO", "CANCELAMENTOS ITEM", "DESCONTO", "ACRESCIMOS", "SUPRIMENTO", "CANCELAMENTONF"];
   var CAMPOS = ["TERMINAL", "DATA MOV", "HORA ABERTURA", "HORA ENC", "DATA ENC", "TURNO", "OPERADOR"];
 
   function distancia(a, b) {

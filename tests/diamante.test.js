@@ -308,3 +308,31 @@ test("devolução em dinheiro sai da gaveta (cupom de 11/12/2026 do Caixa 1)", (
   assert.equal(D.esperadoPorForma(cupom).dinheiro, 34550);
   assert.equal(D.lerCupom(CUPOM).cupom.devolucao, 0);
 });
+
+test("cupons de dez/2026: nota cancelada, suprimento, boleto e devolução fora do dinheiro", () => {
+  // CANCELAMENTONF: a venda bruta tem a nota, as formas não; o total líquido não muda
+  const nf = D.lerCupom(CUPOM
+    .replace("VENDA BRUTA 1.620,50", "VENDA BRUTA 1.628,50")
+    .replace("RECEBIMENTO 1.510,00\n", "RECEBIMENTO 1.510,00\nCANCELAMENTONF -8,00\n"));
+  assert.deepEqual(nf.erros, []);
+  assert.equal(nf.cupom.venda_bruta, 162050);
+  assert.equal(nf.cupom.cancelamento_nf, 800);
+  assert.deepEqual(D.conferirCupom(nf.cupom), []);
+  // SUPRIMENTO entra no total líquido
+  const sup = D.lerCupom(CUPOM
+    .replace("FUNDO DE CAIXA 400,00", "SUPRIMENTO 24,00\nFUNDO DE CAIXA 400,00")
+    .replace("TOTAL LIQUIDO : 350,50", "TOTAL LIQUIDO : 374,50"));
+  assert.equal(sup.cupom.suprimento, 2400);
+  assert.deepEqual(D.conferirCupom(sup.cupom), []);
+  // BOLETO soma na carteira
+  const bol = D.lerCupom(CUPOM
+    .replace("CARTEIRA 300,00 0,00\n", "BOLETO 6,75 0,00\nCARTEIRA 300,00 0,00\n")
+    .replace("VENDA BRUTA 1.620,50", "VENDA BRUTA 1.627,25"));
+  assert.equal(bol.cupom.formas.carteira.vendas, 30675);
+  assert.deepEqual(D.conferirCupom(bol.cupom), []);
+  // Devolução que o Diamante não tirou do total líquido: não foi em dinheiro
+  const dev = D.lerCupom(CUPOM.replace("RECEBIMENTO 1.510,00\n", "RECEBIMENTO 1.510,00\nDEVOLUÇÃO -8,03\n"));
+  assert.equal(dev.cupom.devolucao, 0);
+  assert.equal(dev.cupom.devolucao_fora, 803);
+  assert.deepEqual(D.conferirCupom(dev.cupom), []);
+});
