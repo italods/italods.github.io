@@ -538,6 +538,19 @@
       terminarContagem: function (idInv) {
         return cliente.rpc("inventario_terminar", { p_inventario: idInv }).then(resultado("terminar a contagem"), falhaRede("terminar a contagem"));
       },
+      // Vendas do SGC (sistema antigo) + Diamante, mês a mês
+      produtoHistorico: function (codigo) {
+        var acao = "carregar a venda mês a mês";
+        return cliente.rpc("produto_historico", { p_codigo: codigo }).then(resultado(acao), falhaRede(acao));
+      },
+      sgcResumo: function (codigos) {
+        var acao = "carregar as vendas do SGC";
+        return cliente.rpc("sgc_resumo", { p_codigos: codigos }).then(resultado(acao), falhaRede(acao));
+      },
+      vendasComparativo: function () {
+        var acao = "montar a planilha da venda mês a mês";
+        return cliente.rpc("vendas_comparativo").then(resultado(acao), falhaRede(acao));
+      },
       paradosVendas: function (mes, limite) {
         var acao = "carregar os produtos parados";
         return cliente.rpc("vendas_parados", { p_mes: mes, p_limite: limite || 60 }).then(resultado(acao), falhaRede(acao));
@@ -1098,6 +1111,36 @@
       terminarContagem: function (idInv) {
         gravar("inventarios", ler("inventarios").map(function (i) { return i.id === idInv ? Object.assign({}, i, { situacao: "terminada", terminado_em: new Date().toISOString() }) : i; }));
         return Promise.resolve(null);
+      },
+      // Demonstração: SGC inventado (12 meses até set/26) a partir do código do produto
+      produtoHistorico: function (codigo) {
+        var p = produtosDemo[codigo], sgc = [], meses = [];
+        for (var i = 0; i < 12; i++) {
+          var d = new Date(2025, 9 + i, 1), m = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01";
+          meses.push(m);
+          var q = (codigo * 7 + i * 3) % 9 - 2;
+          if (q > 0 && codigo % 4) sgc.push({ mes: m, q: q, t: q * ((p && p.preco_centavos) || 500) });
+        }
+        var mesesD = Object.keys(vendasDemo).sort(), dia = [];
+        mesesD.forEach(function (m) { (vendasDemo[m] || []).forEach(function (v) { if (v.codigo === codigo) dia.push({ mes: m, q: v.quantidade, t: v.total_centavos }); }); });
+        return Promise.resolve({ chave: p && p.ean ? p.ean.replace(/^0+/, "") : null, meses_sgc: meses, meses_diamante: mesesD, sgc: sgc, diamante: dia });
+      },
+      sgcResumo: function (codigos) {
+        return Promise.all(codigos.map(function (c) { return this.produtoHistorico(c); }, this)).then(function (lista) {
+          return lista.map(function (h, i) {
+            var com = h.sgc.filter(function (x) { return x.q > 0; });
+            return { codigo: codigos[i], ultima: com.length ? com[com.length - 1].mes : null, meses_com_venda: com.length,
+              quantidade: com.reduce(function (s, x) { return s + x.q; }, 0), meses_sgc: h.meses_sgc.length };
+          });
+        });
+      },
+      vendasComparativo: function () {
+        var self = this, lista = Object.keys(produtosDemo).map(function (k) { return produtosDemo[k]; });
+        return Promise.all(lista.map(function (p) { return self.produtoHistorico(p.codigo); })).then(function (hs) {
+          function mapa(l) { var o = {}; l.forEach(function (x) { o[x.mes.slice(0, 7)] = x.q; }); return o; }
+          return { meses_sgc: hs[0] ? hs[0].meses_sgc : [], meses_diamante: hs[0] ? hs[0].meses_diamante : [], so_sgc: [],
+            produtos: lista.map(function (p, i) { return [p.codigo, hs[i].chave, p.descricao, p.unidade, p.estoque, p.preco_centavos, mapa(hs[i].sgc), mapa(hs[i].diamante)]; }) };
+        });
       },
       paradosVendas: function (mes, limite) {
         var vendidos = {};

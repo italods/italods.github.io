@@ -376,10 +376,11 @@
     $("produtos-busca-info").textContent = "Buscando…";
     u.db.buscarProdutos(termo).then(function (lista) {
       if (meu !== buscaPedido) return;
-      $("produtos-busca-info").textContent = lista.length ? (lista.length >= 60 ? "Os 60 primeiros. Escreva mais para filtrar." : lista.length + (lista.length === 1 ? " produto" : " produtos")) : "Nenhum produto encontrado.";
+      $("produtos-busca-info").textContent = lista.length ? (lista.length >= 60 ? "Os 60 primeiros. Escreva mais para filtrar." : lista.length + (lista.length === 1 ? " produto" : " produtos")) +
+        ". Toque no produto para ver a venda mês a mês." : "Nenhum produto encontrado.";
       $("produtos-resultado").innerHTML = '<ul class="produtos-lista">' + lista.map(function (p) {
         var est = p.estoque == null ? "?" : String(Number(p.estoque)).replace(".", ",");
-        return '<li><div class="produto-nome">' + esc(p.descricao) + '</div><div class="produto-preco">' +
+        return '<li data-historico="' + esc(p.codigo) + '" tabindex="0" class="hist-tocavel"><div class="produto-nome">' + esc(p.descricao) + '</div><div class="produto-preco">' +
           (p.preco_centavos != null ? brl(p.preco_centavos) : "sem preço") + '</div><div class="produto-info suave">Cód. ' + esc(p.codigo) +
           (p.ean ? " · " + esc(p.ean) : "") + " · estoque " + esc(est) + " " + esc(p.unidade || "") + "</div></li>";
       }).join("") + "</ul>";
@@ -428,6 +429,7 @@
     var ultimo = "";
     try { ultimo = localStorage.getItem("veneza.envio") || ""; } catch (e) { /* sem localStorage */ }
     if (ultimo) escolherEnvio(ultimo);
+    if (window.HistoricoTela) window.HistoricoTela.ligar($("produtos-resultado"), u.db);
     $("produtos-busca").addEventListener("input", function () {
       clearTimeout(buscaTimer);
       buscaTimer = setTimeout(buscarProdutos, 300);

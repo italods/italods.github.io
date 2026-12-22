@@ -7,7 +7,7 @@
   var V = window.Vendas;
   var u = null;
   var previa = null;          // relatório lido, antes de gravar
-  var estado = { mes: null, itens: null, parados: null, lista: "vendidos" };
+  var estado = { mes: null, itens: null, parados: null, sgc: null, lista: "vendidos" };
   var LIMITE = 50;
 
   function $(id) { return document.getElementById(id); }
@@ -100,8 +100,33 @@
       if (mes !== estado.mes) return;
       estado.itens = r[0];
       estado.parados = r[1];
+      estado.sgc = null;
       desenhar();
+      if (r[1] && r[1].length) u.db.sgcResumo(r[1].map(function (p) { return p.codigo; })).then(function (lista) {
+        if (mes !== estado.mes) return;
+        var m = {};
+        (lista || []).forEach(function (x) { m[x.codigo] = x; });
+        estado.sgc = m;
+        if (estado.lista === "parados") desenhar();
+      }, function () { /* sem a tabela do SGC ainda */ });
     });
+  }
+
+  // Linha do SGC no produto parado: ajuda a ver se está encalhado de verdade ou só vende devagar
+  function textoSgc(r) {
+    if (!Number(r.meses_sgc)) return "";
+    if (!r.ultima) return "SGC: sem venda em " + r.meses_sgc + " meses";
+    return "SGC: última venda " + window.Sgc.nomeMes(r.ultima) + ", vendeu em " + r.meses_com_venda + " de " + r.meses_sgc + " meses (" +
+      Number(r.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " no total)";
+  }
+
+  // Planilha "venda mês a mês" de todos os produtos (SGC + Diamante), um mês por coluna
+  function baixarComparativo(botao) {
+    u.ocupado(botao, true, "Montando a planilha…");
+    u.db.vendasComparativo().then(function (c) {
+      u.baixar("venda-mes-a-mes-" + new Date().toISOString().slice(0, 10) + ".csv", window.Sgc.comparativoCsv(c), "text/csv;charset=utf-8");
+      u.toast("Planilha baixada: " + numeroBR((c.produtos || []).length + (c.so_sgc || []).length) + " produtos.");
+    }).catch(u.mostrarErro).then(function () { u.ocupado(botao, false); });
   }
 
   function kpi(rotulo, valor, sub, classe) {
@@ -139,10 +164,13 @@
       if (!par.length) return '<p class="vazio">Nenhum produto parado: tudo que tem estoque vendeu no mês.</p>';
       return '<p class="suave mini">' + numeroBR(parTotal) + " produtos têm estoque e não venderam nada em " + esc(V.nomeMes(estado.mes)) +
         ". Somam " + brl(parValor) + " a preço de venda (pelo estoque do último cadastro enviado). Os " + Math.min(LIMITE, par.length) +
-        " de maior valor:</p><ul class=\"produtos-lista\">" + par.map(function (p) {
-          return '<li><div class="produto-nome">' + esc(p.descricao) + '</div><div class="produto-preco">' + brl(Number(p.valor_centavos)) +
+        " de maior valor (toque no produto para ver a venda mês a mês):</p><ul class=\"produtos-lista\">" + par.map(function (p) {
+          var r = estado.sgc && estado.sgc[p.codigo];
+          return '<li data-historico="' + esc(p.codigo) + '" tabindex="0" class="hist-tocavel"><div class="produto-nome">' + esc(p.descricao) +
+            '</div><div class="produto-preco">' + brl(Number(p.valor_centavos)) +
             '</div><div class="produto-info suave">Cód. ' + esc(p.codigo) + " · estoque " + esc(V.quantidadeBR(p.estoque, p.unidade)) +
-            (p.preco_centavos != null ? " · " + brl(Number(p.preco_centavos)) + " cada" : "") + "</div></li>";
+            (p.preco_centavos != null ? " · " + brl(Number(p.preco_centavos)) + " cada" : "") + "</div>" +
+            (r ? '<div class="produto-info mini">' + esc(textoSgc(r)) + "</div>" : "") + "</li>";
         }).join("") + "</ul>";
     }
     var l = V.lista(estado.itens || [], tipo), total = l.length;
@@ -185,6 +213,8 @@
         estado.mes = ev.target.value; estado.itens = null; estado.parados = null;
         carregar().catch(u.mostrarErro);
       });
+      if (window.HistoricoTela) window.HistoricoTela.ligar($("vendas-conteudo"), u.db);
+      $("vendas-comparativo").addEventListener("click", function (ev) { baixarComparativo(ev.currentTarget); });
       $("vendas-conteudo").addEventListener("click", function (ev) {
         var b = ev.target.closest("[data-lista]");
         if (!b) return;

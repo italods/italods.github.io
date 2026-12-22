@@ -56,6 +56,10 @@ sistema/
   js/vendas.js      ← vendas do mês (puras + testes): lê a "Curva ABC de Produtos - Vendas" do Diamante (.xlsx, por
                       Produtos.lerXlsx), resumo (vendido, lucro, margem, curva) e listas da tela
   js/vendas-tela.js ← tela "Vendas do mês" (#vendas) e o envio "Vendas do mês" em Enviar arquivo
+  js/sgc.js         ← vendas antigas do SGC (puras + testes): lê o PDF "Relatorio de Itens Vendidos" (um mês inteiro por período),
+                      liga ao Diamante pelo código de barras, venda mês a mês (Sgc.historico) e a planilha do comparativo (CSV).
+                      CÓPIA em supabase/functions/sgc-vendas/ (o teste confere)
+  js/historico-tela.js ← tocar num produto (Produtos e Parados) abre a venda mês a mês (barras SGC cinza + Diamante verde)
   js/coletor.js     ← coletor de código de barras (puras + testes): achar pelo código de barras/código, somar bipes, quantidade,
                       resumo, TXT do Diamante (código de barras 14 dígitos;quantidade 4 casas, CRLF), nome <nome>-DDMMAAAA_HHMMSS.txt
   js/coletor-tela.js ← tela "Coletor" (#coletor, Dia a dia): câmera/leitor Bluetooth/digitar, coleta guardada no celular
@@ -136,6 +140,10 @@ supabase/avisos.sql ← avisos no celular: push_inscricoes (aparelhos de cada us
 supabase/notas.sql ← vendas_notas (data + série + nota + forma; cliente abreviado pelo banco; rodar depois do schema.sql)
 supabase/produtos.sql ← cadastro de produtos (tabela produtos, chave = código do Diamante; rodar depois do schema.sql)
 supabase/vendas.sql ← vendas_mensais (mês + código do produto) e a função vendas_parados (com estoque e sem venda no mês)
+supabase/sgc.sql  ← vendas_sgc (mês + código do SGC, chave = código de barras sem zeros), sgc_arquivos (PDFs já lidos) e as funções
+                      produto_historico, sgc_resumo e vendas_comparativo (rodar depois do vendas.sql). Só a função sgc-vendas grava
+supabase/functions/sgc-vendas/ ← função (Deno, verify_jwt = false, senha x-cron dos cupons): recebe os PDFs do SGC do script e grava
+supabase/apps-script/sgc.gs ← no MESMO projeto dos cupons: enviarVendasSGC() (à mão) manda os PDFs da pasta "Vendas-Mes-a-Mes"
 supabase/mapa.sql ← mapa_locais (setor, módulos, prateleiras, observação de cada lugar), mapa_produtos (produto × lugar, com
                       módulo e prateleira) e as funções
                       mapa_vendas e mapa_produtos_do_local (rodar depois do vendas.sql)
@@ -348,6 +356,12 @@ tests/*.test.js     ← testes em Node dos cálculos, formatos e extenso
   Sem custo e Parados (`vendas_parados`, pelo estoque do último cadastro de produtos).
   **Outubro/2026 foi o mês da implantação do Diamante** (informação do Italo): as vendas de out/2026 estão incompletas
   (R$ 89 mil × R$ 192 mil em nov). Não usar outubro como mês normal em comparações, médias ou "sem venda há N meses".
+- **Vendas do SGC** (dez/2026, pedido do Italo): o SGC foi o sistema da loja até set/2026. Os relatórios de itens vendidos (PDF, um mês
+  por período, com código de barras) ficam na pasta "Vendas-Mes-a-Mes" do Drive; `sgc.gs` manda, a função `sgc-vendas` lê e grava em
+  `vendas_sgc` (mês inteiro; período parcial fica de fora). O Diamante sempre vale mais (mesmo mês nos dois = Diamante). Tocar no
+  produto (Produtos, Parados) mostra a venda mês a mês; Parados mostra "SGC: última venda..."; Vendas > "Baixar venda mês a mês
+  (Excel)" = CSV com um produto por linha e um mês por coluna (`vendas_comparativo`, inclui os do SGC sem par no Diamante).
+  A planilha Base_Vendas_Jan_Ago_2026.xlsx da pasta tem as quantidades ×1000: não usar.
 - **Lista de compras** (dez/2026): #compras em Gestão, sem tabela nova (vendas_mensais + produtos). Vai acabar = tem estoque e não
   dá para a cobertura; Acabou = vendeu no mês e estoque ≤ 0; Estoque negativo = nota não lançada no Diamante. Compra arredonda para
   cima (KG de 0,5 em 0,5); custo = (venda − lucro)/quantidade do mês. Tudo estimativa, dita na tela.
