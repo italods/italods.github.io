@@ -46,7 +46,13 @@ test("mesmo produto em duas unidades vira uma linha só", () => {
   assert.equal(r.itens[0].total_centavos, 19000);
   assert.equal(r.itens[0].lucro_centavos, 2000 + 500);
   assert.equal(r.itens[0].quantidade, 14);
-  assert.match(r.avisos[0], /duas unidades/);
+  assert.equal(r.avisos[0], "1 produto aparece em mais de uma linha (ex.: UN e KG); os valores foram somados numa linha só: " +
+    "20 – DOCE EXEMPLO (UN e KG e UN).");
+  const d = V.lerCurvaABC(planilha([
+    linha(30, "1", "PAO FRANCES", 3, "KG", 30, 20, "A", 5),
+    linha(30, "1", "PAO FRANCES", 1, "KG", 10, 20, "A", 5)
+  ], { total: 40 }));
+  assert.match(d.avisos[0], /30 – PAO FRANCES \(2 linhas em KG\)/);
 });
 
 test("avisa período que não é o mês inteiro e total que não bate", () => {

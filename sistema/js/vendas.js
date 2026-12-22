@@ -87,7 +87,7 @@
       brutos.push({ linha: i + 1, codigo: cod, l: l });
     }
     var corrigir = Produtos.precisaCorrigir(brutos.map(function (b) { return b.l[c.descricao]; }));
-    var vistos = {}, itens = [], avisos = [], juntados = 0;
+    var vistos = {}, itens = [], avisos = [], juntados = [], unidadesDe = {};
     brutos.forEach(function (b) {
       var l = b.l, desc = texto(l[c.descricao]);
       if (corrigir) desc = Produtos.corrigirAcentos(desc);
@@ -104,7 +104,8 @@
         igual.total_centavos += total;
         if (!semCusto) igual.lucro_centavos = (igual.lucro_centavos || 0) + Math.round(total * pct / 100);
         if (igual.unidade === un && q !== null) igual.quantidade = Math.round((igual.quantidade + q) * 10000) / 10000;
-        juntados++;
+        if (!unidadesDe[b.codigo]) juntados.push(igual);
+        (unidadesDe[b.codigo] = unidadesDe[b.codigo] || [igual.unidade || "?"]).push(un || "?");
         return;
       }
       var item = vistos[b.codigo] = {
@@ -119,8 +120,16 @@
       };
       itens.push(item);
     });
-    if (juntados) avisos.push(juntados + (juntados === 1 ? " produto aparece" : " produtos aparecem") +
-      " em duas unidades (ex.: UN e KG): os valores foram somados numa linha só.");
+    if (juntados.length) {
+      // Diz quais: código, nome e as unidades de cada linha (mesma unidade nas duas = linha repetida no relatório)
+      var nomes = juntados.slice(0, 8).map(function (x) {
+        var uns = unidadesDe[x.codigo], iguais = uns.every(function (u) { return u === uns[0]; });
+        return x.codigo + " – " + x.descricao + " (" + (iguais ? uns.length + " linhas em " + uns[0] : uns.join(" e ")) + ")";
+      });
+      if (juntados.length > 8) nomes.push("e mais " + (juntados.length - 8));
+      avisos.push((juntados.length === 1 ? "1 produto aparece" : juntados.length + " produtos aparecem") +
+        " em mais de uma linha (ex.: UN e KG); os valores foram somados numa linha só: " + nomes.join("; ") + ".");
+    }
     if (!per.mesInteiro) avisos.push("O período (" + per.inicio.split("-").reverse().join("/") + " a " + per.fim.split("-").reverse().join("/") +
       ") não é um mês inteiro. Vai ser gravado como o mês de " + nomeMes(per.mes) + ".");
     var soma = itens.reduce(function (s, x) { return s + x.total_centavos; }, 0);
